@@ -249,7 +249,7 @@ const AirportsList = () => {
                 <div className="mt-1 flex items-center gap-1.5">
                   <Link
                     to={`/onboarding/airports/${row.id}`}
-                    className="rounded-md bg-blue-50 px-1.5 py-0.5 font-mono text-xs font-semibold !text-blue-700 ring-1 ring-blue-100 hover:bg-blue-100"
+                    className="rounded-md bg-brand-50 px-1.5 py-0.5 font-mono text-xs font-semibold !text-brand-700 ring-1 ring-brand-100 hover:bg-brand-100"
                     onClick={(event) => event.stopPropagation()}
                   >
                     {row.icaoCode}
@@ -343,7 +343,7 @@ const AirportsList = () => {
               the actions next to the title). */}
           <div className="order-last w-full xl:order-none xl:w-auto xl:flex-1">
             <div
-              className={`mx-auto flex w-full max-w-5xl flex-wrap items-center gap-2 rounded-2xl border border-blue-100 bg-white p-2 lg:flex-nowrap lg:rounded-full lg:p-1.5 lg:pl-3 ${LIFT}`}
+              className={`mx-auto flex w-full max-w-5xl flex-wrap items-center gap-2 rounded-2xl border border-brand-100 bg-white p-2 lg:flex-nowrap lg:rounded-full lg:p-1.5 lg:pl-3 ${LIFT}`}
             >
               <div className="w-full lg:w-auto lg:min-w-[12rem] lg:flex-1">{searchBox("!w-full")}</div>
               <span className="mx-1 hidden h-6 w-px shrink-0 bg-slate-200 lg:block" />
@@ -385,7 +385,7 @@ const AirportsList = () => {
       {metaError && <Alert type="warning" showIcon message={metaError} className="!mt-4" />}
       {error && <Alert type="error" showIcon message={error} className="!mt-4" />}
 
-      <div ref={tableCard} className={`mt-5 overflow-hidden rounded-2xl border border-blue-100 bg-white ${LIFT} ${TABLE_HEAD}`}>
+      <div ref={tableCard} className={`mt-5 overflow-hidden rounded-2xl border border-brand-100 bg-white ${LIFT} ${TABLE_HEAD}`}>
         {table}
       </div>
 

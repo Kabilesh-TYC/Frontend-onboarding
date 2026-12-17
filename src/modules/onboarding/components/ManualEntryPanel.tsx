@@ -43,13 +43,13 @@ const ChoiceCard = ({
     aria-pressed={selected}
     onClick={onSelect}
     className={`flex w-full items-start gap-3 rounded-lg px-4 py-3.5 text-left text-sm ring-1 transition-colors ${
-      selected ? "bg-blue-50 ring-2 ring-blue-500" : "bg-white ring-slate-200 hover:bg-slate-50 hover:ring-blue-200"
+      selected ? "bg-brand-50 ring-2 ring-brand-500" : "bg-white ring-slate-200 hover:bg-slate-50 hover:ring-brand-200"
     }`}
   >
     <span
       aria-hidden="true"
       className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ring-1 ${
-        selected ? "bg-blue-600 ring-blue-600" : "bg-white ring-slate-300"
+        selected ? "bg-brand-600 ring-brand-600" : "bg-white ring-slate-300"
       }`}
     >
       {selected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
@@ -162,13 +162,13 @@ const SideRequestCard = ({ cycle }: { cycle: Cycle }) => {
       className="flex min-h-0 flex-col overflow-y-auto rounded-xl border border-slate-200 bg-white text-sm shadow-sm"
     >
       {/* who is being answered: an accent header */}
-      <div className="shrink-0 border-b border-blue-100 bg-gradient-to-br from-blue-50 to-white px-3 py-3">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-blue-600">Answering</div>
+      <div className="shrink-0 border-b border-brand-100 bg-gradient-to-br from-brand-50 to-white px-3 py-3">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-brand-600">Answering</div>
         <div className="mt-0.5 text-base font-semibold leading-tight text-slate-900">{cycleName(cycle)}</div>
-        <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-blue-200">
+        <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-brand-200">
           <span className="relative flex h-1.5 w-1.5">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-60" />
-            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-blue-500" />
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400 opacity-60" />
+            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand-500" />
           </span>
           Awaiting answer
         </div>
@@ -196,7 +196,7 @@ const SideRequestCard = ({ cycle }: { cycle: Cycle }) => {
             href={`/onboarding/emails/${request.id}`}
             target="_blank"
             rel="noreferrer"
-            className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-white py-1.5 text-sm font-medium !text-slate-700 ring-1 ring-slate-200 transition hover:!text-blue-600 hover:ring-blue-300"
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-white py-1.5 text-sm font-medium !text-slate-700 ring-1 ring-slate-200 transition hover:!text-brand-600 hover:ring-brand-300"
           >
             <Mail size={14} aria-hidden="true" />
             Open email
@@ -234,8 +234,8 @@ const RequestView = ({ cycle, meta }: { cycle: Cycle; meta: Meta | null }) => {
           </div>
         ))}
       </dl>
-      <div className="flex items-start gap-2.5 rounded-lg bg-blue-50 px-3 py-2.5 text-blue-900 ring-1 ring-blue-100">
-        <Info size={16} className="mt-0.5 shrink-0 text-blue-500" aria-hidden="true" />
+      <div className="flex items-start gap-2.5 rounded-lg bg-brand-50 px-3 py-2.5 text-brand-900 ring-1 ring-brand-100">
+        <Info size={16} className="mt-0.5 shrink-0 text-brand-500" aria-hidden="true" />
         <span>
           No answer has come in for it by email, the hosted form or Zoho. Saving links the answers to this request and
           closes it.
@@ -269,11 +269,11 @@ const RequestView = ({ cycle, meta }: { cycle: Cycle; meta: Meta | null }) => {
                       </Tag>
                       <span className="text-xs text-slate-500">{formatDateTime(email.sentAt)}</span>
                     </span>
-                    <span className="mt-0.5 block truncate text-slate-600 group-hover:text-blue-600">
+                    <span className="mt-0.5 block truncate text-slate-600 group-hover:text-brand-600">
                       {email.subject || "(no subject)"}
                     </span>
                   </span>
-                  <ExternalLink size={14} className="shrink-0 text-slate-300 group-hover:text-blue-500" aria-label="Opens in a new tab" />
+                  <ExternalLink size={14} className="shrink-0 text-slate-300 group-hover:text-brand-500" aria-label="Opens in a new tab" />
                 </a>
               </li>
             ))}
@@ -445,7 +445,7 @@ const ManualEntryPanel = ({
                   key: "request",
                   label: (
                     <span className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
                         <Send size={16} aria-hidden="true" />
                       </span>
                       <span className="min-w-0">
@@ -491,7 +491,7 @@ const ManualEntryPanel = ({
         <aside className="relative hidden lg:block" aria-label="This entry">
           <div className="absolute inset-0 flex flex-col gap-3">
             <div className="shrink-0 rounded-xl border border-slate-200 bg-white p-3 text-sm shadow-sm">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-blue-600">Manual entry</div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-brand-600">Manual entry</div>
               <div className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500" title="What you type is lost if you leave">
                 <Clock size={13} className="shrink-0 text-slate-400" aria-hidden="true" />
                 Open till {timeFormat.format(new Date(link.expiresAt))}

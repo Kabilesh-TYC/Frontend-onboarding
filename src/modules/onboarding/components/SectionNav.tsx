@@ -52,16 +52,16 @@ const SectionNav = ({ items, active, onSelect, collapsed, onCollapsedChange, tit
           aria-current={current || undefined}
           aria-label={collapsed ? item.label : undefined}
           onClick={() => onSelect(item.value)}
-          className={`relative flex h-9 w-full items-center rounded-lg text-left text-sm transition-colors ${collapsed ? "justify-center px-0" : "gap-2.5 px-2"} ${current ? "bg-blue-50 font-medium text-blue-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-800"}`}
+          className={`relative flex h-9 w-full items-center rounded-lg text-left text-sm transition-colors ${collapsed ? "justify-center px-0" : "gap-2.5 px-2"} ${current ? "bg-brand-50 font-medium text-brand-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-800"}`}
         >
           <span
             aria-hidden="true"
-            className={`absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-blue-600 transition-opacity duration-200 ${current ? "opacity-100" : "opacity-0"}`}
+            className={`absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-brand-600 transition-opacity duration-200 ${current ? "opacity-100" : "opacity-0"}`}
           />
           <span className="relative">
-            <Icon path={item.icon} className={current ? "text-blue-600" : "text-slate-400"} />
+            <Icon path={item.icon} className={current ? "text-brand-600" : "text-slate-400"} />
             {collapsed && !!item.count && (
-              <span className="absolute -right-1.5 -top-1.5 rounded-full bg-blue-600 px-1 text-[9px] font-semibold leading-[13px] text-white">
+              <span className="absolute -right-1.5 -top-1.5 rounded-full bg-brand-600 px-1 text-[9px] font-semibold leading-[13px] text-white">
                 {item.count}
               </span>
             )}
@@ -71,7 +71,7 @@ const SectionNav = ({ items, active, onSelect, collapsed, onCollapsedChange, tit
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
               {item.count !== undefined && (
                 <span
-                  className={`rounded-full px-1.5 text-[11px] font-medium tabular-nums leading-[18px] ${current ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-500"}`}
+                  className={`rounded-full px-1.5 text-[11px] font-medium tabular-nums leading-[18px] ${current ? "bg-brand-100 text-brand-700" : "bg-slate-100 text-slate-500"}`}
                 >
                   {item.count}
                 </span>

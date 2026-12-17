@@ -25,7 +25,7 @@ const Layout = ({ children }: LayoutProps) => {
   );
 
   return (
-    <div className="flex min-h-full bg-gradient-to-br from-indigo-900 via-blue-900 to-purple-900 relative overflow-hidden">
+    <div className="flex min-h-full bg-gradient-to-br from-indigo-900 via-brand-900 to-purple-900 relative overflow-hidden">
       {/* Animated Background Elements */}
       <div className="absolute inset-0">
         <FloatingIcon icon={Plane} delay={0} />
@@ -73,7 +73,7 @@ const Layout = ({ children }: LayoutProps) => {
           whileHover={{ scale: 1.02 }}
         >
           <motion.h1
-            className="text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-white via-blue-200 to-purple-200 mb-4"
+            className="text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-white via-brand-200 to-purple-200 mb-4"
             animate={{
               backgroundPosition: ["0% 50%", "100% 50%", "0% 50%"]
             }}

@@ -83,17 +83,17 @@ const PasswordInput = memo<PasswordInputProps>(({ error, ...props }) => {
         <motion.input
           type={showPassword ? 'text' : 'password'}
           className={`w-full pl-12 pr-12 py-4 bg-white/10 backdrop-blur-sm border-2 border-white/30 
-            rounded-xl text-white placeholder-white/60 focus:border-blue-400 focus:ring-4 
-            focus:ring-blue-400/30 transition-all duration-200 outline-none
+            rounded-xl text-white placeholder-white/60 focus:border-brand-400 focus:ring-4 
+            focus:ring-brand-400/30 transition-all duration-200 outline-none
             ${error ? 'border-red-400 focus:border-red-400 focus:ring-red-400/30' : ''}`}
-          whileFocus={{ scale: 1.01, boxShadow: "0 0 20px rgba(59, 130, 246, 0.3)" }}
+          whileFocus={{ scale: 1.01, boxShadow: "0 0 20px rgba(52, 130, 218, 0.3)" }}
           {...(props as React.ComponentProps<typeof motion.input>)}
         />
         <button
           type="button"
           onClick={togglePasswordVisibility}
           className="absolute inset-y-0 right-0 pr-4 flex items-center hover:bg-white/10 
-            rounded-r-xl transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 z-10"
+            rounded-r-xl transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500 z-10"
           aria-label={showPassword ? 'Hide password' : 'Show password'}
         >
           {showPassword ? (
@@ -212,7 +212,7 @@ const StepIndicators = memo<{ steps: StepIndicator[] }>(({ steps }) => (
           <motion.div
             className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium 
               transition-all duration-300 backdrop-blur-sm border-2 ${isCurrent
-                ? 'bg-blue-500/80 text-white border-blue-400 shadow-lg shadow-blue-500/30'
+                ? 'bg-brand-500/80 text-white border-brand-400 shadow-lg shadow-brand-500/30'
                 : isCompleted
                   ? 'bg-green-500/80 text-white border-green-400'
                   : 'bg-white/10 text-white/60 border-white/30'
@@ -439,7 +439,7 @@ const PasswordRecovery: React.FC = () => {
         whileTap="tap"
         disabled={isLoading || !email}
         onClick={handleSendOtp}
-        className="w-full py-4 bg-gradient-to-r from-blue-500 to-purple-600 text-white 
+        className="w-full py-4 bg-gradient-to-r from-brand-500 to-purple-600 text-white 
           rounded-xl font-semibold shadow-lg hover:shadow-xl backdrop-blur-sm
           transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed 
           flex items-center justify-center gap-2"
@@ -465,7 +465,7 @@ const PasswordRecovery: React.FC = () => {
       <div className="text-center">
         <p className="text-white/80 mb-6">
           Enter the 6-digit OTP sent to{' '}
-          <span className="font-semibold text-blue-300">{email}</span>
+          <span className="font-semibold text-brand-300">{email}</span>
         </p>
       </div>
 
@@ -484,8 +484,8 @@ const PasswordRecovery: React.FC = () => {
             onKeyDown={(e) => otpHandler.handleKeyDown(e, index)}
             onPaste={index === 0 ? otpHandler.handlePaste : undefined}
             className="w-12 h-14 text-center text-xl font-bold bg-white/10 backdrop-blur-sm 
-              border-2 border-white/30 rounded-xl text-white focus:border-blue-400 
-              focus:ring-4 focus:ring-blue-400/30 outline-none transition-all duration-200"
+              border-2 border-white/30 rounded-xl text-white focus:border-brand-400 
+              focus:ring-4 focus:ring-brand-400/30 outline-none transition-all duration-200"
             disabled={isLoading}
             aria-label={`OTP digit ${index + 1}`}
           />
@@ -516,8 +516,8 @@ const PasswordRecovery: React.FC = () => {
         ) : (
           <button
             onClick={handleSendOtp}
-            className="text-blue-300 hover:text-blue-200 font-semibold hover:underline 
-              transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 rounded px-2 py-1"
+            className="text-brand-300 hover:text-brand-200 font-semibold hover:underline 
+              transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500 rounded px-2 py-1"
             disabled={isLoading}
             aria-label="Resend OTP to email"
           >
@@ -532,7 +532,7 @@ const PasswordRecovery: React.FC = () => {
         whileTap="tap"
         disabled={isLoading || !otpHandler.isValid}
         onClick={handleVerifyOtp}
-        className="w-full py-4 bg-gradient-to-r from-blue-500 to-purple-600 text-white 
+        className="w-full py-4 bg-gradient-to-r from-brand-500 to-purple-600 text-white 
           rounded-xl font-semibold shadow-lg hover:shadow-xl backdrop-blur-sm
           transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed 
           flex items-center justify-center gap-2"
@@ -584,7 +584,7 @@ const PasswordRecovery: React.FC = () => {
         whileTap="tap"
         disabled={isLoading || !newPassword || passwordStrength.score < 4}
         onClick={handlePasswordUpdate}
-        className="w-full py-4 bg-gradient-to-r from-green-500 to-blue-500 text-white 
+        className="w-full py-4 bg-gradient-to-r from-green-500 to-brand-500 text-white 
           rounded-xl font-semibold shadow-lg hover:shadow-xl backdrop-blur-sm
           transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed 
           flex items-center justify-center gap-2"
@@ -643,7 +643,7 @@ const PasswordRecovery: React.FC = () => {
                 animate={{ scale: 1 }}
                 transition={{ delay: 0.1, type: 'spring' }}
                 className="inline-flex items-center justify-center w-16 h-16 
-                  bg-gradient-to-r from-blue-500/80 to-purple-600/80 backdrop-blur-sm 
+                  bg-gradient-to-r from-brand-500/80 to-purple-600/80 backdrop-blur-sm 
                   rounded-2xl mb-4 border border-white/20"
               >
                 <Shield className="w-8 h-8 text-white" />

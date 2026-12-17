@@ -25,7 +25,7 @@ const PillNav = <T extends string>({ options, value, onChange, ariaLabel, stretc
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={`${stretch ? "flex" : "inline-flex"} items-center gap-0.5 rounded-full bg-gradient-to-r from-blue-600 to-blue-500 p-1 shadow-[0_6px_16px_-6px_rgb(59_130_246/0.5)] ${className}`}
+      className={`${stretch ? "flex" : "inline-flex"} items-center gap-0.5 rounded-full bg-gradient-to-r from-brand-600 to-brand-500 p-1 shadow-[0_6px_16px_-6px_rgb(59_130_246/0.5)] ${className}`}
     >
       {options.map((option) => {
         const chosen = option.value === value;
@@ -36,7 +36,7 @@ const PillNav = <T extends string>({ options, value, onChange, ariaLabel, stretc
             role="radio"
             aria-checked={chosen}
             onClick={() => onChange(option.value)}
-            className={`relative rounded-full px-3.5 py-1.5 text-sm ${stretch ? "flex-1 text-center" : ""} font-medium outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-white/70 ${chosen ? "text-blue-700" : "text-blue-50 hover:bg-white/15 hover:text-white"}`}
+            className={`relative rounded-full px-3.5 py-1.5 text-sm ${stretch ? "flex-1 text-center" : ""} font-medium outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-white/70 ${chosen ? "text-brand-700" : "text-brand-50 hover:bg-white/15 hover:text-white"}`}
           >
             {chosen && (
               <motion.span

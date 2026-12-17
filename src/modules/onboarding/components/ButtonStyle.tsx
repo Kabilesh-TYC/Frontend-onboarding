@@ -1,17 +1,18 @@
 import type { ReactNode } from "react";
 import { ConfigProvider, type ThemeConfig } from "antd";
+import { BRAND, brandRgba } from "../../../theme/brand";
 
 /**
  * The look of the dashboard's Refresh button for antd buttons: rounded, medium weight, a light slate border with a
- * soft shadow, and a blue border and text on hover; primary buttons in the module's blue (Tailwind blue-700).
+ * soft shadow, and a brand border and text on hover; primary buttons in the app's one blue (src/theme/brand.ts).
  */
 const BUTTON_THEME: ThemeConfig = {
   components: {
     Button: {
       algorithm: true,
-      colorPrimary: "#1d4ed8",
-      colorPrimaryHover: "#1e40af",
-      colorPrimaryActive: "#1e3a8a",
+      colorPrimary: BRAND[700],
+      colorPrimaryHover: BRAND[800],
+      colorPrimaryActive: BRAND[900],
       borderRadius: 8,
       borderRadiusSM: 7,
       fontWeight: 500,
@@ -23,13 +24,13 @@ const BUTTON_THEME: ThemeConfig = {
       defaultColor: "#334155",
       defaultBorderColor: "#e2e8f0",
       defaultHoverBg: "#ffffff",
-      defaultHoverColor: "#1d4ed8",
-      defaultHoverBorderColor: "#60a5fa",
-      defaultActiveBg: "#eff6ff",
-      defaultActiveColor: "#1e40af",
-      defaultActiveBorderColor: "#3b82f6",
+      defaultHoverColor: BRAND[700],
+      defaultHoverBorderColor: BRAND[300],
+      defaultActiveBg: BRAND[50],
+      defaultActiveColor: BRAND[800],
+      defaultActiveBorderColor: BRAND[400],
       defaultShadow: "0 1px 2px 0 rgb(15 23 42 / 0.05)",
-      primaryShadow: "0 1px 2px 0 rgb(29 78 216 / 0.25)",
+      primaryShadow: `0 1px 2px 0 ${brandRgba(0.25)}`,
       dangerShadow: "0 1px 2px 0 rgb(15 23 42 / 0.05)",
     },
   },

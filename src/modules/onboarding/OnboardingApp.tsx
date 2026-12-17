@@ -122,7 +122,7 @@ const OnboardingApp = () => {
   return (
     <ButtonStyle>
       <div className="min-h-screen bg-[#e9eff8]">
-        <header className="bg-gradient-to-r from-blue-900 to-blue-700 text-white shadow-md">
+        <header className="bg-gradient-to-r from-brand-900 to-brand-700 text-white shadow-md">
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
             <div className="flex items-center gap-2">
               <img src={LOGO} alt="SimplyFly Logo" className="h-8 w-8" />
@@ -130,7 +130,7 @@ const OnboardingApp = () => {
               <span className="ml-2 rounded-full bg-white/15 px-3 py-0.5 text-sm font-medium">Onboarding</span>
             </div>
             <div className="flex items-center gap-4 text-sm">
-              {name && <span className="text-blue-100">{name}</span>}
+              {name && <span className="text-brand-100">{name}</span>}
               {exitAction ?? (
                 <Link to="/dashboard" className="font-medium text-white underline-offset-2 hover:underline">
                   Back to SimplyFly
@@ -148,8 +148,8 @@ const OnboardingApp = () => {
                   className={({ isActive }) =>
                     `rounded-t-lg px-4 py-2 text-sm font-medium ${
                       isActive || (item.also ?? []).some((path) => pathname.startsWith(path))
-                        ? "bg-[#e9eff8] text-blue-900"
-                        : "text-blue-50 hover:bg-white/10"
+                        ? "bg-[#e9eff8] text-brand-900"
+                        : "text-brand-50 hover:bg-white/10"
                     }`
                   }
                 >

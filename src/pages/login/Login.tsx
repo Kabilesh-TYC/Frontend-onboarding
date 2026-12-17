@@ -19,7 +19,7 @@ const formVariants: Variants = {
 
 const inputClass = `w-full pl-10 pr-3 py-4 bg-white/5 border border-white/20 
   rounded-xl text-white focus:text-white placeholder-white/50 
-  focus:outline-none focus:ring-2 focus:ring-blue-500 
+  focus:outline-none focus:ring-2 focus:ring-brand-500 
   focus:border-transparent transition-all duration-300 backdrop-blur-sm`;
 
 const Login = () => {
@@ -176,8 +176,8 @@ const Login = () => {
               placeholder="Enter your email"
               whileFocus={{
                 scale: 1.02,
-                borderColor: "rgba(59,130,246,0.8)",
-                boxShadow: "0 0 20px rgba(59,130,246,0.4)",
+                borderColor: "rgba(52,130,218,0.8)",
+                boxShadow: "0 0 20px rgba(52,130,218,0.4)",
               }}
               required
             />
@@ -201,8 +201,8 @@ const Login = () => {
               placeholder="Enter your password"
               whileFocus={{
                 scale: 1.02,
-                borderColor: "rgba(59,130,246,0.8)",
-                boxShadow: "0 0 20px rgba(59,130,246,0.4)",
+                borderColor: "rgba(52,130,218,0.8)",
+                boxShadow: "0 0 20px rgba(52,130,218,0.4)",
               }}
               required
             />
@@ -230,7 +230,7 @@ const Login = () => {
               onChange={e => setNewPassword(e.target.value)}
               className={`${inputClass} pr-12`}
               placeholder="New Password"
-              whileFocus={{ scale: 1.02, borderColor: "rgba(59,130,246,0.8)", boxShadow: "0 0 20px rgba(59,130,246,0.4)" }}
+              whileFocus={{ scale: 1.02, borderColor: "rgba(52,130,218,0.8)", boxShadow: "0 0 20px rgba(52,130,218,0.4)" }}
               required
             />
             <EyeToggle show={showNewPassword} onToggle={() => setShowNewPassword(v => !v)} />
@@ -252,7 +252,7 @@ const Login = () => {
               onChange={e => setConfirmPassword(e.target.value)}
               className={`${inputClass} pr-12`}
               placeholder="Confirm Password"
-              whileFocus={{ scale: 1.02, borderColor: "rgba(59,130,246,0.8)", boxShadow: "0 0 20px rgba(59,130,246,0.4)" }}
+              whileFocus={{ scale: 1.02, borderColor: "rgba(52,130,218,0.8)", boxShadow: "0 0 20px rgba(52,130,218,0.4)" }}
               required
             />
             <EyeToggle show={showConfirmPassword} onToggle={() => setShowConfirmPassword(v => !v)} />
@@ -271,8 +271,8 @@ const Login = () => {
         className={`w-full py-3 rounded-lg font-semibold text-white shadow-md 
               transition-all duration-200 flex items-center justify-center
               ${loading
-            ? "bg-blue-400 cursor-not-allowed"
-            : "bg-blue-600 hover:bg-blue-700 focus:ring-2 focus:ring-blue-400 focus:ring-offset-2"
+            ? "bg-brand-400 cursor-not-allowed"
+            : "bg-brand-600 hover:bg-brand-700 focus:ring-2 focus:ring-brand-400 focus:ring-offset-2"
           }`}
         aria-label={loading ? "Processing..." : isFirstLogin ? "Update Password" : "Login"}
       >
@@ -292,8 +292,8 @@ const Login = () => {
         <div className="text-center mt-6">
           <NavLink
             to="/forgot"
-            className="text-sm text-white hover:text-blue-400 hover:underline
-                       focus:outline-none focus:ring-2 focus:ring-blue-400 rounded transition-colors duration-200"
+            className="text-sm text-white hover:text-brand-400 hover:underline
+                       focus:outline-none focus:ring-2 focus:ring-brand-400 rounded transition-colors duration-200"
           >
             Forgot Password?
           </NavLink>

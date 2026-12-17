@@ -508,7 +508,7 @@ const AirportDetail = () => {
             {airport ? (
               <span className="flex flex-wrap items-center gap-2">
                 {airport.name}
-                <span className="rounded-md bg-blue-50 px-1.5 py-0.5 font-mono text-sm font-semibold text-blue-700 ring-1 ring-blue-100">
+                <span className="rounded-md bg-brand-50 px-1.5 py-0.5 font-mono text-sm font-semibold text-brand-700 ring-1 ring-brand-100">
                   {airport.icaoCode}
                 </span>
                 {airport.iataCode && <span className="font-mono text-sm font-normal text-slate-500">{airport.iataCode}</span>}

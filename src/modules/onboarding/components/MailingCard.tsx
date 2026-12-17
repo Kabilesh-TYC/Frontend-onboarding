@@ -197,7 +197,7 @@ const IntervalFact = ({
             onClick={() => setEditing(true)}
             aria-label="Change when the update mail goes out"
             title="Change"
-            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
           >
             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
           </button>

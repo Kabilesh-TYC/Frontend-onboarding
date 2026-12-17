@@ -4,7 +4,7 @@ export type Tone = "blue" | "green" | "amber" | "orange" | "red" | "purple" | "s
 
 /** Tailwind classes per tone (whole strings, so Tailwind keeps them). */
 export const TONES: Record<Tone, string> = {
-  blue: "bg-blue-50 text-blue-700 ring-blue-100",
+  blue: "bg-brand-50 text-brand-700 ring-brand-100",
   green: "bg-green-50 text-green-700 ring-green-100",
   amber: "bg-amber-50 text-amber-700 ring-amber-100",
   orange: "bg-orange-50 text-orange-700 ring-orange-100",

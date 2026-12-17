@@ -86,7 +86,7 @@ const RevealValue = ({
 
   return (
     <span className="flex w-full min-w-0 items-center gap-1.5">
-      <span className={`truncate ${shown ? "text-blue-900" : ""}`} title={shown ? (value ?? undefined) : undefined}>
+      <span className={`truncate ${shown ? "text-brand-900" : ""}`} title={shown ? (value ?? undefined) : undefined}>
         {shown ? (value ?? "—") : masked}
       </span>
       {/* No `disabled` while loading (a disabled button drops the tooltip's pointer events); a spinner shows at once
@@ -97,7 +97,7 @@ const RevealValue = ({
           onClick={toggle}
           aria-busy={loading}
           aria-label={shown ? "Hide value" : "Show value"}
-          className={`inline-flex shrink-0 items-center rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-blue-700 ${loading ? "cursor-wait" : "cursor-pointer"}`}
+          className={`inline-flex shrink-0 items-center rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-brand-700 ${loading ? "cursor-wait" : "cursor-pointer"}`}
         >
           {loading ? <Spinner /> : <EyeIcon open={!shown} />}
         </button>

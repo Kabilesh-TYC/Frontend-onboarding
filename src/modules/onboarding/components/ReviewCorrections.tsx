@@ -474,7 +474,7 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
   return (
     <>
       {selections.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800 ring-1 ring-blue-100">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800 ring-1 ring-brand-100">
           <span>
             Selection changed: {selections.map((item) => optionLabel(meta?.contactCategories, item.row.category)).join(", ")}
             {overLimit.length > 0 && (

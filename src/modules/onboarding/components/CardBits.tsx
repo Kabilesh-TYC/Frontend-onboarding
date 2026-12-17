@@ -52,7 +52,7 @@ export const LinkRow = ({ to, icon: Icon, caption, value, action }: { to?: strin
         </span>
       </span>
       {to && action && (
-        <span className="flex shrink-0 items-center gap-1 text-sm text-blue-600">
+        <span className="flex shrink-0 items-center gap-1 text-sm text-brand-600">
           {action} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </span>
       )}
@@ -60,7 +60,7 @@ export const LinkRow = ({ to, icon: Icon, caption, value, action }: { to?: strin
   );
   const row = "flex items-center justify-between gap-3 px-3 py-2.5";
   return to ? (
-    <Link to={to} className={`group ${row} hover:bg-blue-50`}>
+    <Link to={to} className={`group ${row} hover:bg-brand-50`}>
       {body}
     </Link>
   ) : (

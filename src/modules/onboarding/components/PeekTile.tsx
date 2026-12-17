@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { brandRgba } from "../../../theme/brand";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { Alert, Spin } from "antd";
@@ -28,7 +29,7 @@ export interface PeekStory {
 type Tone = "default" | "attention" | "danger";
 
 const TONES: Record<Tone, { value: string; glow: string; strip: string }> = {
-  default: { value: "text-slate-800", glow: "rgba(37, 99, 235, 0.22)", strip: "from-blue-50" },
+  default: { value: "text-slate-800", glow: brandRgba(0.22), strip: "from-brand-50" },
   attention: { value: "text-amber-600", glow: "rgba(217, 119, 6, 0.22)", strip: "from-amber-50" },
   danger: { value: "text-red-600", glow: "rgba(220, 38, 38, 0.2)", strip: "from-red-50" },
 };
@@ -117,13 +118,13 @@ const PeekTile = ({ label, value, hint, tone = "default", to, load, story }: Pee
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         style={{ borderRadius: 12, visibility: open ? "hidden" : "visible" }}
-        className="flex h-full w-full flex-col justify-between border border-slate-200 bg-white p-4 text-left shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-blue-400 hover:shadow-md"
+        className="flex h-full w-full flex-col justify-between border border-slate-200 bg-white p-4 text-left shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-brand-400 hover:shadow-md"
       >
         <div className="text-sm text-slate-500">{label}</div>
         <div className={`mt-1 text-3xl font-semibold ${colors.value}`}>{value}</div>
         <div className="mt-2 flex w-full items-center justify-between gap-2 text-xs text-slate-500">
           <span>{hint}</span>
-          <span className="shrink-0 font-medium text-blue-700">View</span>
+          <span className="shrink-0 font-medium text-brand-700">View</span>
         </div>
       </motion.button>
 
@@ -206,7 +207,7 @@ const PeekTile = ({ label, value, hint, tone = "default", to, load, story }: Pee
                           <li key={row.key}>
                             <Link
                               to={row.to}
-                              className="block rounded-2xl border border-slate-200 bg-white p-4 transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md motion-reduce:hover:translate-y-0"
+                              className="block rounded-2xl border border-slate-200 bg-white p-4 transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md motion-reduce:hover:translate-y-0"
                             >
                               <div className="flex items-start justify-between gap-4">
                                 <div className="min-w-0">
@@ -235,7 +236,7 @@ const PeekTile = ({ label, value, hint, tone = "default", to, load, story }: Pee
                   <span className="text-xs text-slate-400">{hint}</span>
                   <Link
                     to={to}
-                    className="rounded-xl bg-blue-700 px-4 py-2 text-sm font-medium !text-white shadow-sm transition hover:bg-blue-800"
+                    className="rounded-xl bg-brand-700 px-4 py-2 text-sm font-medium !text-white shadow-sm transition hover:bg-brand-800"
                   >
                     {story.cta}
                   </Link>

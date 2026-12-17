@@ -46,7 +46,7 @@ const BankField = ({ label, changed = false, children }: { label: string; change
   <div className="min-w-0">
     <div className="flex items-center gap-1.5 text-xs text-slate-500">
       {label}
-      {changed && <span className="rounded bg-blue-50 px-1 text-[10px] font-medium uppercase tracking-wide text-blue-700">changed</span>}
+      {changed && <span className="rounded bg-brand-50 px-1 text-[10px] font-medium uppercase tracking-wide text-brand-700">changed</span>}
     </div>
     <div className="mt-1 flex min-w-0 text-[15px] text-slate-800">{children}</div>
   </div>
@@ -78,7 +78,7 @@ const BankCard = ({
     : WARNING.includes(account.validation.status)
       ? "bg-red-50/40 ring-red-200"
       : PENDING.includes(account.validation.status)
-        ? "bg-blue-50/40 ring-blue-200"
+        ? "bg-brand-50/40 ring-brand-200"
         : "bg-white ring-slate-200";
   const reveal = (field: RevealField) => (
     <RevealValue key={`${account.id}-${field}`} accountId={account.id} field={field} masked={account[field]} canReveal={canReveal} />
@@ -173,7 +173,7 @@ const SlideButton = ({ direction, disabled, onClick }: { direction: "previous" |
       onClick={onClick}
       disabled={disabled}
       aria-label={direction === "previous" ? "Previous account" : "Next account"}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-slate-600 shadow-sm ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-slate-600"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-slate-600 shadow-sm ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-slate-600"
     >
       <Icon className="h-4 w-4" aria-hidden="true" />
     </button>
@@ -256,7 +256,7 @@ const BankCarousel = ({
               aria-label={`Show ${slide.label}`}
               aria-current={slideIndex === at}
               title={slide.label}
-              className={`h-1.5 rounded-full transition-all ${slideIndex === at ? "w-5 bg-blue-600" : "w-1.5 bg-slate-300 hover:bg-slate-400"}`}
+              className={`h-1.5 rounded-full transition-all ${slideIndex === at ? "w-5 bg-brand-600" : "w-1.5 bg-slate-300 hover:bg-slate-400"}`}
             />
           ))}
         </div>

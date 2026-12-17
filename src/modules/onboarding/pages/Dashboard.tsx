@@ -34,7 +34,7 @@ const JOB_STATUS_COLORS: Record<string, string> = { succeeded: "green", failed: 
 /** The airport answer statuses (PRD API §4.2) in the order shown, with their dot colour. */
 const AIRPORT_STATUSES = [
   { key: "inReview", value: "in_review", label: "In review", dot: "bg-amber-500" },
-  { key: "awaitingAnswer", value: "awaiting_answer", label: "Awaiting answer", dot: "bg-blue-500" },
+  { key: "awaitingAnswer", value: "awaiting_answer", label: "Awaiting answer", dot: "bg-brand-500" },
   { key: "upToDate", value: "up_to_date", label: "Up to date", dot: "bg-green-500" },
   { key: "neverAsked", value: "never_asked", label: "Never asked", dot: "bg-slate-400" },
   { key: "noResponse", value: "no_response", label: "No response", dot: "bg-orange-500" },
@@ -148,7 +148,7 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 
 /** A link that opens a page, for card headers: the same blue text as the "Open" of the cards at the top. */
 const OpenButton = ({ to, children }: { to: string; children: ReactNode }) => (
-  <Link to={to} className="group text-sm font-medium !text-blue-700 hover:!text-blue-800">
+  <Link to={to} className="group text-sm font-medium !text-brand-700 hover:!text-brand-800">
     <DrawnLine>{children}</DrawnLine>
   </Link>
 );
@@ -196,7 +196,7 @@ const OnboardingDashboard = () => {
           type="button"
           onClick={load}
           disabled={loading}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm transition hover:border-blue-400 hover:text-blue-700 disabled:cursor-wait disabled:opacity-60"
+          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm transition hover:border-brand-400 hover:text-brand-700 disabled:cursor-wait disabled:opacity-60"
         >
           {loading ? "Refreshing…" : "Refresh"}
         </button>
@@ -265,7 +265,7 @@ const OnboardingDashboard = () => {
                     <Link
                       key={status.key}
                       to={`/onboarding/airports?answerStatus=${status.value}`}
-                      className="rounded-lg border border-slate-200 p-3 !transition !duration-200 !ease-out hover:-translate-y-0.5 hover:border-blue-400 hover:bg-blue-50 hover:shadow-md motion-reduce:hover:translate-y-0"
+                      className="rounded-lg border border-slate-200 p-3 !transition !duration-200 !ease-out hover:-translate-y-0.5 hover:border-brand-400 hover:bg-brand-50 hover:shadow-md motion-reduce:hover:translate-y-0"
                     >
                       <div className="flex items-center gap-2 text-xs text-slate-500">
                         <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${status.dot}`} />

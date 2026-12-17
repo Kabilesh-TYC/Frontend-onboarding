@@ -30,7 +30,7 @@ const Breadcrumbs = ({ items, size = "sm", className = "" }: { items: Crumb[]; s
               {item.to ? (
                 <Link
                   to={item.to}
-                  className="-ml-1.5 rounded-md px-1.5 py-0.5 font-medium !text-blue-600 transition-colors hover:bg-blue-50 hover:!text-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+                  className="-ml-1.5 rounded-md px-1.5 py-0.5 font-medium !text-brand-600 transition-colors hover:bg-brand-50 hover:!text-brand-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
                 >
                   {item.label}
                 </Link>

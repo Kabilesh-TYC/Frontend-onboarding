@@ -137,7 +137,7 @@ export const FileOpen = ({ file, allowed, className = "" }: { file: Attachment; 
         type="button"
         onClick={() => (previewable ? setOpen(true) : download(file))}
         title={previewable ? `Open ${file.originalFilename}` : `Download ${file.originalFilename}`}
-        className={`min-w-0 truncate text-left !text-blue-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 ${className}`}
+        className={`min-w-0 truncate text-left !text-brand-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 ${className}`}
       >
         {file.originalFilename}
       </button>
@@ -146,7 +146,7 @@ export const FileOpen = ({ file, allowed, className = "" }: { file: Attachment; 
           type="button"
           onClick={() => download(file)}
           aria-label={`Download ${file.originalFilename}`}
-          className="shrink-0 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+          className="shrink-0 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
         >
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -189,11 +189,11 @@ export const FileTile = ({
     <div
       onClick={previewable ? () => setOpen(true) : undefined}
       className={`flex w-full ${wide ? "" : "max-w-xl"} items-center gap-3 rounded-lg bg-white px-3 py-2.5 ring-1 ring-slate-200 transition-shadow ${
-        previewable ? "cursor-pointer hover:shadow-sm hover:ring-blue-200" : ""
+        previewable ? "cursor-pointer hover:shadow-sm hover:ring-brand-200" : ""
       }`}
     >
       <span
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${pdf ? "bg-red-50 text-red-600" : "bg-blue-50 text-blue-600"}`}
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${pdf ? "bg-red-50 text-red-600" : "bg-brand-50 text-brand-600"}`}
         aria-hidden="true"
       >
         <Icon className="h-[18px] w-[18px]" />

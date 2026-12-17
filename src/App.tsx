@@ -1,6 +1,8 @@
 import { useEffect, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import toast, { Toaster } from "react-hot-toast";
+import { ConfigProvider } from "antd";
+import { APP_THEME } from "./theme/brand";
 import AuthRedirect from "./auth/AuthRedirect";
 import { AuthProvider } from "./context/Auth/AuthProvider";
 import { useAuth } from "./context/Auth/AuthContext";
@@ -11,7 +13,7 @@ import LoginPage from "./pages/login/LoginForm";
 
 /** The frame SimplyFly's Page.tsx puts around its signed-out pages (login, forgot password), without its footer. */
 const PublicFrame = ({ children }: { children: ReactNode }) => (
-  <div className="flex h-screen flex-col bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-900">
+  <div className="flex h-screen flex-col bg-gradient-to-br from-slate-900 via-brand-950 to-indigo-900">
     <main className="hide-scrollbar flex-1 overflow-y-auto">{children}</main>
   </div>
 );
@@ -58,42 +60,44 @@ const Onboarding = () => {
  * in, opens onboarding. There is no sign-up: accounts are created by an admin.
  */
 const App = () => (
-  <AuthProvider>
-    <BrowserRouter>
-      <Routes>
-        <Route
-          path="/login"
-          element={
-            <PublicFrame>
-              <LoginPage />
-            </PublicFrame>
-          }
-        />
-        <Route
-          path="/forgot"
-          element={
-            <AuthRedirect>
+  <ConfigProvider theme={APP_THEME}>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route
+            path="/login"
+            element={
               <PublicFrame>
-                <PasswordRecovery />
+                <LoginPage />
               </PublicFrame>
-            </AuthRedirect>
-          }
-        />
-        <Route path="/dashboard" element={<Navigate to="/onboarding" replace />} />
-        <Route
-          path="/onboarding/*"
-          element={
-            <RequireAuth>
-              <Onboarding />
-            </RequireAuth>
-          }
-        />
-        <Route path="*" element={<Navigate to="/onboarding" replace />} />
-      </Routes>
-      <AuthErrorToast />
-      <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
-    </BrowserRouter>
-  </AuthProvider>
+            }
+          />
+          <Route
+            path="/forgot"
+            element={
+              <AuthRedirect>
+                <PublicFrame>
+                  <PasswordRecovery />
+                </PublicFrame>
+              </AuthRedirect>
+            }
+          />
+          <Route path="/dashboard" element={<Navigate to="/onboarding" replace />} />
+          <Route
+            path="/onboarding/*"
+            element={
+              <RequireAuth>
+                <Onboarding />
+              </RequireAuth>
+            }
+          />
+          <Route path="*" element={<Navigate to="/onboarding" replace />} />
+        </Routes>
+        <AuthErrorToast />
+        <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
+      </BrowserRouter>
+    </AuthProvider>
+  </ConfigProvider>
 );
 
 export default App;

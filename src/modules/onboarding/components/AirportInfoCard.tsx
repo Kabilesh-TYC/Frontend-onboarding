@@ -35,7 +35,7 @@ const copy = async (value: string) => {
  */
 const ContactLine = ({ icon: Icon, value, href }: { icon: LucideIcon; value: string; href: string }) => (
   <div className="group/line flex h-5 items-center gap-1">
-    <a href={href} className="flex min-w-0 items-center gap-2 text-sm !text-blue-700 hover:underline">
+    <a href={href} className="flex min-w-0 items-center gap-2 text-sm !text-brand-700 hover:underline">
       <Icon className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
       <span className="truncate">{value}</span>
     </a>
@@ -44,7 +44,7 @@ const ContactLine = ({ icon: Icon, value, href }: { icon: LucideIcon; value: str
       onClick={() => copy(value)}
       aria-label={`Copy ${value}`}
       title="Copy"
-      className="shrink-0 rounded p-1 text-slate-400 transition-opacity focus-visible:!opacity-100 group-hover/line:!opacity-100 [@media(hover:hover)]:opacity-0 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+      className="shrink-0 rounded p-1 text-slate-400 transition-opacity focus-visible:!opacity-100 group-hover/line:!opacity-100 [@media(hover:hover)]:opacity-0 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
     >
       <Copy className="h-3.5 w-3.5" aria-hidden="true" />
     </button>

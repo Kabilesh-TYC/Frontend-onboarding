@@ -1,5 +1,20 @@
 @import "tailwindcss";
 
+/* The app's one blue (src/theme/brand.ts, which antd reads): use brand-* instead of Tailwind's blue-*. */
+@theme {
+  --color-brand-50: #ebf3fc;
+  --color-brand-100: #d5e6f9;
+  --color-brand-200: #a9cbf1;
+  --color-brand-300: #7db0e9;
+  --color-brand-400: #4f90dd;
+  --color-brand-500: #3482da;
+  --color-brand-600: #2678d5;
+  --color-brand-700: #1f6fd1;
+  --color-brand-800: #1a5fb4;
+  --color-brand-900: #164f96;
+  --color-brand-950: #123f78;
+}
+
 html,
 body,
 #root {

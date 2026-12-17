@@ -83,8 +83,8 @@ const CountTile = ({
   <button
     type="button"
     onClick={onClick}
-    className={`cursor-pointer rounded-xl border bg-white p-4 text-left shadow-sm transition hover:border-blue-300 ${
-      active ? "border-blue-500 ring-1 ring-blue-500" : "border-slate-200"
+    className={`cursor-pointer rounded-xl border bg-white p-4 text-left shadow-sm transition hover:border-brand-300 ${
+      active ? "border-brand-500 ring-1 ring-brand-500" : "border-slate-200"
     }`}
   >
     <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div>
@@ -100,7 +100,7 @@ const CountTile = ({
 /** Who uploaded the file, when, its size, and when it was applied or cancelled: a small box of the file's details. */
 const FileDetails = ({ item }: { item: Import }) => (
   <div className="flex flex-wrap items-center justify-end gap-x-1.5 rounded-lg border border-slate-200 bg-white/80 px-2.5 py-1 text-right text-xs text-slate-500 shadow-sm">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-3.5 w-3.5 shrink-0 text-blue-600" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true">
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5M12 7.5v.01" />
     </svg>
@@ -499,7 +499,7 @@ const ImportDetail = () => {
               <>
                 <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
                   <CountTile label="New airports" value={counts.added} tone="text-green-700" active={actions.length === 1 && actions[0] === "add"} onClick={() => showOnly("add")} />
-                  <CountTile label="Updated" value={counts.updated} tone="text-blue-700" active={actions.length === 1 && actions[0] === "update"} onClick={() => showOnly("update")} />
+                  <CountTile label="Updated" value={counts.updated} tone="text-brand-700" active={actions.length === 1 && actions[0] === "update"} onClick={() => showOnly("update")} />
                   <CountTile label="Need a decision" value={counts.conflicts} tone="text-orange-600" active={actions.length === 1 && actions[0] === "conflict"} onClick={() => showOnly("conflict")} />
                   <CountTile label="No change" value={counts.unchanged} tone="text-slate-700" active={actions.length === 1 && actions[0] === "unchanged"} onClick={() => showOnly("unchanged")} />
                   <CountTile label="Skipped" value={counts.skipped} tone="text-red-600" active={actions.length === 1 && actions[0] === "skip"} onClick={() => showOnly("skip")} />

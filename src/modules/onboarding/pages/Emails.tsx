@@ -254,7 +254,7 @@ const Emails = () => {
       {airportSearch.lookupError && <Alert type="error" showIcon message={airportSearch.lookupError} className="!mb-3" />}
       {error && <Alert type="error" showIcon message={error} className="!mb-3" />}
 
-      <div ref={tableCard} className={`overflow-hidden rounded-xl border border-blue-100 bg-white ${LIFT} ${TABLE_HEAD}`}>
+      <div ref={tableCard} className={`overflow-hidden rounded-xl border border-brand-100 bg-white ${LIFT} ${TABLE_HEAD}`}>
         <ConfigProvider theme={TABLE_THEME}>
           <Table<EmailListItem>
             rowKey="id"
@@ -283,7 +283,7 @@ const Emails = () => {
                     <div className="max-w-48 truncate font-medium text-slate-800">{row.airport.name}</div>
                     <Link
                       to={`/onboarding/airports/${row.airport.id}`}
-                      className="mt-1 inline-block rounded-md bg-blue-50 px-1.5 py-0.5 font-mono text-xs font-semibold !text-blue-700 ring-1 ring-blue-100 hover:bg-blue-100"
+                      className="mt-1 inline-block rounded-md bg-brand-50 px-1.5 py-0.5 font-mono text-xs font-semibold !text-brand-700 ring-1 ring-brand-100 hover:bg-brand-100"
                       onClick={(event) => event.stopPropagation()}
                     >
                       {row.airport.icaoCode}

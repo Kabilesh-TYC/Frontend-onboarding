@@ -21,7 +21,7 @@ const InputField = ({
       disabled={disabled}
       className={`w-full pl-10 pr-4 text-white py-3 rounded-lg border ${
         error ? "border-red-500" : "border-gray-300"
-      } focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all ${className}`}
+      } focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all ${className}`}
       {...props}
     />
     {/* {error && (

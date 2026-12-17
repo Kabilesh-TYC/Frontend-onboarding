@@ -1,3 +1,4 @@
+import { BRAND } from "../../../theme/brand";
 import SquishSwitch from "./SquishSwitch";
 
 /**
@@ -28,7 +29,7 @@ const ToggleSwitch = ({ checked, onChange, disabled, size = "default", label, ar
       ariaLabel={ariaLabel}
       className={className}
       trackColor="#cbd5e1"
-      trackOnColor="#1d4ed8"
+      trackOnColor={BRAND[700]}
       thumbColor="#ffffff"
       thumbOnColor="#ffffff"
       width={width}
