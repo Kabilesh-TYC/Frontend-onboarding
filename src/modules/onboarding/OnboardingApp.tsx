@@ -6,6 +6,7 @@ import LOGO from "../../images/LOGO.png";
 import pyservices from "../../pyservices/client";
 import { AccessContext, type OnboardingAccess } from "./access";
 import { errorText } from "./format";
+import { useOnboardingShell } from "./shell";
 import ButtonStyle from "./components/ButtonStyle";
 import "./scrollbars.css";
 import type { Me, MyPermissions } from "./types";
@@ -44,6 +45,7 @@ const SETTINGS_PERMISSIONS = ["mailing.toggle", "mailing_settings.edit", "ai_set
  * pages through AccessContext; menu items, routes and buttons follow them (B45), the API still decides.
  */
 const OnboardingApp = () => {
+  const { exitAction } = useOnboardingShell();
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   const load = useCallback(async () => {
@@ -129,9 +131,11 @@ const OnboardingApp = () => {
             </div>
             <div className="flex items-center gap-4 text-sm">
               {name && <span className="text-blue-100">{name}</span>}
-              <Link to="/dashboard" className="font-medium text-white underline-offset-2 hover:underline">
-                Back to SimplyFly
-              </Link>
+              {exitAction ?? (
+                <Link to="/dashboard" className="font-medium text-white underline-offset-2 hover:underline">
+                  Back to SimplyFly
+                </Link>
+              )}
             </div>
           </div>
           {me && (
