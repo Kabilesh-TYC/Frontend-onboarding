@@ -1,0 +1,72 @@
+/*
+ * Slim scrollbars that stay out of sight, for the onboarding pages (the class is on <html> only while OnboardingApp is
+ * mounted; the Lead-gen app's style). Idle, the track and the thumb are transparent. The thumb shows while anything is
+ * scrolling (data-onb-scrolling, set by OnboardingApp for 0.9 s after each scroll), on an inner scroll area the mouse
+ * is over, and darker on the thumb itself. The page keeps its scrollbar space whether or not it scrolls, so switching
+ * between short and long pages moves nothing. Chromium and Safari use the ::-webkit-scrollbar rules; Firefox gets
+ * scrollbar-color.
+ *
+ * Chrome paints the page's own scrollbar with <body>'s rules, and the mouse is always over <body>, so the hover rule
+ * leaves out <html> and <body>: the page's thumb shows only while scrolling or under the mouse.
+ */
+html.onb-scrollbars {
+  scrollbar-gutter: stable;
+}
+
+html.onb-scrollbars ::-webkit-scrollbar,
+html.onb-scrollbars::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+html.onb-scrollbars ::-webkit-scrollbar-track,
+html.onb-scrollbars::-webkit-scrollbar-track,
+html.onb-scrollbars ::-webkit-scrollbar-corner,
+html.onb-scrollbars::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+html.onb-scrollbars ::-webkit-scrollbar-button,
+html.onb-scrollbars::-webkit-scrollbar-button {
+  display: none;
+}
+
+html.onb-scrollbars ::-webkit-scrollbar-thumb,
+html.onb-scrollbars::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: transparent;
+}
+
+html.onb-scrollbars body *:hover::-webkit-scrollbar-thumb,
+html.onb-scrollbars[data-onb-scrolling] ::-webkit-scrollbar-thumb,
+html.onb-scrollbars[data-onb-scrolling]::-webkit-scrollbar-thumb {
+  background-color: rgb(100 116 139 / 0.45); /* slate-500 */
+}
+
+html.onb-scrollbars ::-webkit-scrollbar-thumb:hover,
+html.onb-scrollbars::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(71 85 105 / 0.65); /* slate-600 */
+}
+
+/* antd sets scrollbar-width / scrollbar-color on scrolling tables, which makes Chrome ignore the rules above. */
+@supports not (-moz-appearance: none) {
+  html.onb-scrollbars .ant-table-body,
+  html.onb-scrollbars .ant-table-content {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+}
+
+@supports (-moz-appearance: none) {
+  html.onb-scrollbars,
+  html.onb-scrollbars * {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  html.onb-scrollbars body *:hover,
+  html.onb-scrollbars[data-onb-scrolling],
+  html.onb-scrollbars[data-onb-scrolling] * {
+    scrollbar-color: rgb(100 116 139 / 0.45) transparent;
+  }
+}
