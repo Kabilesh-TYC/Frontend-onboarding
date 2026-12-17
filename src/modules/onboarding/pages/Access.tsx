@@ -268,7 +268,7 @@ const Access = () => {
                   render: (_, row) => (
                     <>
                       <div className="font-medium">{row.name}</div>
-                      {row.email && <div className="text-xs text-slate-500">{row.email}</div>}
+                      {row.email && row.email !== row.name && <div className="text-xs text-slate-500">{row.email}</div>}
                     </>
                   ),
                 },
@@ -340,7 +340,7 @@ const Access = () => {
                       <div className="min-w-0">
                         <div className="font-semibold text-slate-800">{admin.name}</div>
                         <div className="text-xs text-slate-500">
-                          {admin.email ? `${admin.email} · ` : ""}
+                          {admin.email && admin.email !== admin.name ? `${admin.email} · ` : ""}
                           {admin.lastActivityAt ? `Last active ${formatDateTime(admin.lastActivityAt)}` : "Not active yet"}
                           {admin.overrideCount > 0
                             ? ` · ${admin.overrideCount} permission${admin.overrideCount === 1 ? "" : "s"} changed from the default`
