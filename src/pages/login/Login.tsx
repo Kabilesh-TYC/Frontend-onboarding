@@ -208,17 +208,6 @@ const Login = () => {
             />
             <EyeToggle show={showPassword} onToggle={() => setShowPassword(v => !v)} />
           </motion.div>
-
-          {/* Forgot Password */}
-          <div className="flex justify-end mb-5">
-            <NavLink
-              to="/forgot"
-              className="text-sm text-white hover:text-blue-400 hover:underline
-                         focus:outline-none focus:ring-2 focus:ring-blue-400 rounded transition-colors duration-200"
-            >
-              Forgot Password?
-            </NavLink>
-          </div>
         </>
       )}
 
@@ -298,16 +287,15 @@ const Login = () => {
         ) : isFirstLogin ? "Update Password" : "Login"}
       </motion.button>
 
-      {/* Sign Up */}
+      {/* Forgot Password: centred under the button */}
       {!isFirstLogin && (
-        <div className="text-center text-sm text-white mt-6">
-          Don't have an account?{" "}
+        <div className="text-center mt-6">
           <NavLink
-            to="/register"
-            className="text-white hover:text-blue-400 hover:underline
+            to="/forgot"
+            className="text-sm text-white hover:text-blue-400 hover:underline
                        focus:outline-none focus:ring-2 focus:ring-blue-400 rounded transition-colors duration-200"
           >
-            Sign Up
+            Forgot Password?
           </NavLink>
         </div>
       )}

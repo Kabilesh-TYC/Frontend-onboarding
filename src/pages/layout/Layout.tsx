@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
-import { useState, useEffect, ReactNode } from 'react';
-import { Plane, Users, Globe, Clock } from 'lucide-react';
+import { ReactNode } from 'react';
+import { Plane, Users, Globe } from 'lucide-react';
 import bg from '../../images/plane_.png';
 
 interface LayoutProps {
@@ -8,23 +8,6 @@ interface LayoutProps {
 }
 
 const Layout = ({ children }: LayoutProps) => {
-  const [currentStat, setCurrentStat] = useState(0);
-
-
-  const stats = [
-    // { icon: Plane, number: "10M+", label: "Happy Travelers" },
-    { icon: Globe, number: "150+", label: "Destinations" },
-    { icon: Clock, number: "24/7", label: "Support" }
-  ];
-
-  // Rotate stats every 3 seconds
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentStat((prev) => (prev + 1) % stats.length);
-    }, 3000);
-    return () => clearInterval(interval);
-  }, []);
-
   const FloatingIcon = ({ icon: Icon, delay }: { icon: any, delay: number }) => (
     <motion.div
       initial={{ y: 0, opacity: 0.3 }}
@@ -101,41 +84,8 @@ const Layout = ({ children }: LayoutProps) => {
           <motion.p
             className="text-xl text-white/80 max-w-md"
           >
-            Fast permits. Smooth flights. Premium service.
+            Airport onboarding
           </motion.p>
-        </motion.div>
-
-        {/* Animated Stats */}
-        <motion.div
-          className="grid grid-cols-2 gap-8 mb-8"
-          // initial={{ opacity: 0 }}
-          // animate={{ opacity: 1 }}
-          // transition={{ delay: 1 }}
-        >
-          {stats.map((stat, index) => {
-            const Icon = stat.icon;
-            return (
-              <motion.div
-                key={index}
-                className={`text-center cursor-pointer transition-all duration-500 ${currentStat === index
-                  ? 'scale-110 text-blue-300 drop-shadow-lg'
-                  : 'text-white/70 hover:text-white'
-                  }`}
-                whileHover={{ scale: 1.1, y: -5 }}
-                onClick={() => setCurrentStat(index)}
-              >
-                <motion.div
-                  className="mb-2"
-                  animate={currentStat === index ? { rotateY: 360 } : {}}
-                  transition={{ duration: 0.8 }}
-                >
-                  <Icon className="w-8 h-8 mx-auto" />
-                </motion.div>
-                <div className="text-2xl font-bold">{stat.number}</div>
-                <div className="text-sm">{stat.label}</div>
-              </motion.div>
-            );
-          })}
         </motion.div>
 
         {/* Floating Plane */}
@@ -161,7 +111,7 @@ const Layout = ({ children }: LayoutProps) => {
         <motion.img src={bg} alt="Airline Visual" className="w-64 md:w-80" animate={{ y: [0, -10, 0] }} transition={{ repeat: Infinity, duration: 4, ease: 'easeInOut' }} />
       </motion.div>
 
-      {/* Right Panel - Login/Signup Form */}
+      {/* Right Panel - Login Form */}
       {children}
     </div>
   );
