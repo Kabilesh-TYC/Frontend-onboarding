@@ -5,6 +5,7 @@ import pyservices from "../../../pyservices/client";
 import { errorText, formatDateTime } from "../format";
 import type { AdminItem, AdminPermissionItem, AdminPermissions, CatalogItem, SuperadminItem } from "../types";
 import ToggleSwitch from "../components/ToggleSwitch";
+import AddAdminModal from "../components/AddAdminModal";
 
 type SuperadminStatus = "waiting" | "confirmed" | "flagged" | "revoked";
 
@@ -85,6 +86,9 @@ const Access = () => {
   const [permissions, setPermissions] = useState<Record<string, AdminPermissions>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  /** B105: true only with PyServices' own login (AUTH_SOURCE=local); with Node's, admins are created in SimplyFly. */
+  const [canCreateAdmins, setCanCreateAdmins] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const [pending, setPending] = useState<Pending | null>(null);
   const [reason, setReason] = useState("");
@@ -96,7 +100,7 @@ const Access = () => {
     setError(null);
     try {
       const [adminsResponse, superadminsResponse, catalogResponse] = await Promise.all([
-        pyservices.get<{ items: AdminItem[] }>("/onboarding/admins"),
+        pyservices.get<{ items: AdminItem[]; canCreateAdmins?: boolean }>("/onboarding/admins"),
         pyservices.get<{ items: SuperadminItem[] }>("/onboarding/superadmins"),
         pyservices.get<{ items: CatalogItem[] }>("/onboarding/permissions/catalog"),
       ]);
@@ -107,6 +111,7 @@ const Access = () => {
         )
       );
       setAdmins(adminsResponse.data.items);
+      setCanCreateAdmins(adminsResponse.data.canCreateAdmins === true);
       setSuperadmins(superadminsResponse.data.items);
       setCatalog(catalogResponse.data.items);
       setPermissions(Object.fromEntries(permissionResponses.map((response) => [response.data.userId, response.data])));
@@ -310,7 +315,18 @@ const Access = () => {
             />
           </Card>
 
-          <Card title="Admins" size="small" className="shadow-sm">
+          <Card
+            title="Admins"
+            size="small"
+            className="shadow-sm"
+            extra={
+              canCreateAdmins && (
+                <Button size="small" type="primary" onClick={() => setAdding(true)}>
+                  Add admin
+                </Button>
+              )
+            }
+          >
             <p className="mb-3 text-sm text-slate-500">
               What each SimplyFly admin may do in onboarding. Switches without a tag follow the default.
             </p>
@@ -394,6 +410,7 @@ const Access = () => {
         </label>
         {pendingError && <Alert className="!mt-2" type="error" showIcon message={pendingError} />}
       </Modal>
+      <AddAdminModal open={adding} onClose={() => setAdding(false)} onCreated={load} />
     </div>
   );
 };
