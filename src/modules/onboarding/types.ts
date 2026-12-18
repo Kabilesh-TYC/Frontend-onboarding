@@ -275,6 +275,21 @@ export interface Contact {
   phone: string | null;
 }
 
+/** B107: a third-party vendor SimplyFly uses at the airport (never shared with the airport). */
+export type VendorCategory = "gha" | "catering" | "mro";
+export interface Vendor {
+  id: string;
+  airportId: string;
+  category: VendorCategory;
+  organizationName: string;
+  contactPerson: string | null;
+  email: string | null;
+  phone: string | null;
+  createdAt: string;
+  updatedAt: string;
+  lockVersion: number;
+}
+
 export interface AnswerSetFlags {
   bankWarnings: number;
   lowConfidenceFields: number;

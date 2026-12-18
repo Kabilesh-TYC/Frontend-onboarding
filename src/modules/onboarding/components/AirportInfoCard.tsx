@@ -83,7 +83,7 @@ const ContactRow = ({ contact, split }: { contact: Contact; split: boolean }) =>
  * name, then its email and phone, the three in lined-up columns (the contact person under the name). Unnamed contacts that each hold only an email or only a phone (a reply read from an email stores them
  * apart) show as two columns, the emails and the phones each from the top, not as a staircase of half-empty lines.
  */
-const ContactGroups = ({ contacts }: { contacts: Contact[] }) => {
+export const ContactGroups = ({ contacts }: { contacts: Contact[] }) => {
   const unnamed = contacts.filter((contact) => !whoOf(contact));
   const named = contacts.filter((contact) => whoOf(contact));
   const split = contacts.some((contact) => contact.email) && contacts.some((contact) => contact.phone);

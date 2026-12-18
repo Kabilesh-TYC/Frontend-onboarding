@@ -16,6 +16,7 @@ import AirportEditModal from "../components/AirportEditModal";
 import MailingCard from "../components/MailingCard";
 import CycleEmails from "../components/CycleEmails";
 import RecipientFormModal from "../components/RecipientFormModal";
+import VendorsCard from "../components/VendorsCard";
 import StatusTag from "../components/StatusTag";
 import Surface from "../components/Surface";
 import { CARD_TOP_EDGE, CYCLE_COLUMN_WIDTHS } from "../surface";
@@ -38,6 +39,7 @@ import type {
   ReasonAndVersionBody,
   Recipient,
   RecipientCreated,
+  Vendor,
 } from "../types";
 
 type Action = "pause" | "resume" | "reminder";
@@ -85,7 +87,7 @@ const CANCEL_ERRORS: Record<string, string> = {
 };
 
 /** The page's parts in order, each an entry of the side menu (SectionNav), which follows the scroll position. */
-type SectionKey = "overview" | "information" | "recipients" | "cycles";
+type SectionKey = "overview" | "information" | "vendors" | "recipients" | "cycles";
 const SECTIONS: { key: SectionKey; label: string; icon: string }[] = [
   // A clipboard with a list (lucide's ClipboardList as one path).
   {
@@ -95,6 +97,12 @@ const SECTIONS: { key: SectionKey; label: string; icon: string }[] = [
   },
   // A page of text (lucide's FileText as one path).
   { key: "information", label: "Airport information", icon: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8" },
+  // A briefcase (lucide's Briefcase as one path). B107.
+  {
+    key: "vendors",
+    label: "Third-party vendors",
+    icon: "M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16M4 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z",
+  },
   { key: "recipients", label: "Recipients", icon: "M3 6h18v12H3zM3 7l9 6 9-6" },
   { key: "cycles", label: "Cycles and emails", icon: "M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" },
 ];
@@ -146,6 +154,8 @@ const AirportDetail = () => {
   const [answerSets, setAnswerSets] = useState<AnswerSetListItem[]>([]);
   const [currentAnswers, setCurrentAnswers] = useState<AnswerSet | null>(null);
   const [answersError, setAnswersError] = useState<string | null>(null);
+  const [vendors, setVendors] = useState<Vendor[]>([]); // B107
+  const [vendorsError, setVendorsError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -172,8 +182,21 @@ const AirportDetail = () => {
   // Modal.confirm (static) does not render under React 19; the hook's holder does.
   const [modal, modalHolder] = Modal.useModal();
 
+  // B107: its own request and error, so the rest of the page still shows; also reloaded alone after a save.
+  const loadVendors = useCallback(async () => {
+    if (!id) return;
+    try {
+      const { data } = await pyservices.get<{ items: Vendor[] }>(`/onboarding/airports/${id}/vendors`);
+      setVendors(data.items);
+      setVendorsError(null);
+    } catch (err) {
+      setVendorsError(errorText(err));
+    }
+  }, [id]);
+
   const load = useCallback(async () => {
     if (!id) return;
+    loadVendors();
     setLoading(true);
     setError(null);
     try {
@@ -208,7 +231,7 @@ const AirportDetail = () => {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, loadVendors]);
 
   useEffect(() => {
     load();
@@ -642,6 +665,16 @@ const AirportDetail = () => {
                       error={answersError}
                       canReveal={can("bank.reveal")}
                       emptyText={airport.currentAnswerSet ? "Loading…" : "No confirmed answers yet, so no information."}
+                    />
+                  </section>
+
+                  <section id={sectionId("vendors")} className="scroll-mt-4 space-y-4">
+                    <VendorsCard
+                      airportId={airport.id}
+                      vendors={vendors}
+                      error={vendorsError}
+                      canEdit={canEditAirport}
+                      onSaved={loadVendors}
                     />
                   </section>
 
