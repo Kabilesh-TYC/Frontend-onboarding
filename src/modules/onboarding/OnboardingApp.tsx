@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { Alert, Button, Spin } from "antd";
 import { isAxiosError } from "axios";
-import LOGO from "../../images/LOGO.png";
 import pyservices from "../../pyservices/client";
 import { AccessContext, type OnboardingAccess } from "./access";
 import { errorText } from "./format";
@@ -125,7 +124,8 @@ const OnboardingApp = () => {
         <header className="bg-gradient-to-r from-brand-900 to-brand-700 text-white shadow-md">
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
             <div className="flex items-center gap-2">
-              <img src={LOGO} alt="SimplyFly Logo" className="h-8 w-8" />
+              {/* The app's logo, the same file as the browser tab's icon (public/favicon.png). */}
+              <img src="/favicon.png" alt="SimplyFly Logo" className="h-8 w-8" />
               <span className="text-lg font-bold tracking-tight">SIMPLYFLY</span>
               <span className="ml-2 rounded-full bg-white/15 px-3 py-0.5 text-sm font-medium">Onboarding</span>
             </div>
