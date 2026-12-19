@@ -81,6 +81,17 @@ const START_ERRORS: Record<string, string> = {
   mailing_disabled: "Mailing is switched off in Settings.",
   daily_limit: "Today's sending limit would be passed. Try again tomorrow.",
 };
+/** The 409 codes of §9.8 send-reminder in plain words (mailing.py `send_reminder`). */
+const REMINDER_ERRORS: Record<string, string> = {
+  mailing_disabled: "Mailing is switched off in Settings.",
+  paused: "Mailing of this airport is paused. Resume it first.",
+  no_open_cycle: "There is no request waiting for an answer, so there is nothing to remind about.",
+  already_queued: "An email for this request is already waiting to go out.",
+  max_reminders: "All reminders for this request have already been sent.",
+  no_to_recipient: "No working To address: the last one bounced or was removed. Fix it under Recipients first.",
+  daily_limit: "Today's sending limit would be passed. Try again tomorrow.",
+  company_details_missing: "SimplyFly's company details are missing in Settings, so the email can't be built.",
+};
 const CANCEL_ERRORS: Record<string, string> = {
   wrong_state: "The cycle is no longer awaiting an answer.",
   email_sending: "An email of this cycle is being sent right now. Try again in a minute.",
@@ -271,7 +282,8 @@ const AirportDetail = () => {
       setAction(null);
       await load();
     } catch (err) {
-      setActionError(errorText(err));
+      const code = errorBody(err)?.code;
+      setActionError((action === "reminder" && code && REMINDER_ERRORS[code]) || errorText(err));
     } finally {
       setSubmitting(false);
     }

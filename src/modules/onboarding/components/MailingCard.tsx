@@ -1,6 +1,6 @@
 import { useState } from "react";
 import dayjs, { type Dayjs } from "dayjs";
-import { Button, Card, DatePicker, InputNumber, Radio, Space } from "antd";
+import { Button, Card, DatePicker, InputNumber, Radio, Space, Tooltip } from "antd";
 import { CalendarClock, CalendarOff, Mail, PauseCircle, Pencil } from "lucide-react";
 import { formatDate, formatDateTime } from "../format";
 import { BLOCKERS, labelOf, PAUSE_CODES, sendKindLabel } from "../labels";
@@ -28,6 +28,16 @@ interface MailingCardProps {
 }
 
 /**
+ * Blockers that make §9.8 send-reminder refuse for certain (the same checks, mailing.py `send_reminder`), with why the
+ * button is off. Others (a pause, the sending window) are left to the server's answer.
+ */
+const REMINDER_BLOCKS: Record<string, string> = {
+  no_to_recipient: "No working To address: the last one bounced or was removed. Fix it under Recipients first.",
+  mailing_disabled: "Mailing is switched off in Settings.",
+  max_reminders_reached: "All reminders for this request have been sent.",
+};
+
+/**
  * The airport's mailing, matching the Airport details card: the next email first, with what holds mailing back (and a
  * pause) right under it, then its two settings, automatic mailing and when the next update mail goes out (the switch
  * after a confirmation, the interval in a popup; both with an optional reason), then the airport's emails (with the last
@@ -47,6 +57,7 @@ const MailingCard = ({
   const autoOn = autoMailingSaving ?? mailing.autoMailingEnabled;
   const planned = Boolean(mailing.nextSendDueAt);
   const pause = mailing.pauseCode ? labelOf(PAUSE_CODES, mailing.pauseCode) : null;
+  const reminderBlock = mailing.blockers.map((blocker) => REMINDER_BLOCKS[blocker.code]).find(Boolean) ?? null;
   return (
     <Card
       title="Mailing"
@@ -65,9 +76,11 @@ const MailingCard = ({
               </Button>
             ))}
           {canSendReminder && (
-            <Button size="small" type="primary" onClick={() => onAction("reminder")}>
-              Send reminder
-            </Button>
+            <Tooltip title={reminderBlock}>
+              <Button size="small" type="primary" disabled={Boolean(reminderBlock)} onClick={() => onAction("reminder")}>
+                Send reminder
+              </Button>
+            </Tooltip>
           )}
         </Space>
       }
