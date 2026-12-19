@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, AutoComplete, Button, ConfigProvider, Input, Select, Table, Tag, type ThemeConfig } from "antd";
-import pyservices from "../../../pyservices/client";
 import { AccessContext, useCan } from "../access";
 import { useFillHeight } from "../fillHeight";
 import { useAirportSearch } from "../airportSearch";
@@ -10,8 +10,9 @@ import PillNav from "../components/PillNav";
 import { errorText, formatDateTime } from "../format";
 import { ANSWER_STATUSES, MAILING_STATES, answerStatusLabel, mailingStateLabel, sendKindLabel } from "../labels";
 import { useMeta } from "../meta";
+import { airportListQuery } from "../queries/airports";
 import { LIFT, TABLE_HEAD, TABLE_THEME } from "../surface";
-import type { AirportListItem, Page } from "../types";
+import type { AirportListItem } from "../types";
 
 const PAGE_SIZE = 50;
 
@@ -54,9 +55,6 @@ const AirportsList = () => {
   const { meta, metaError } = useMeta();
   const [searchParams, setSearchParams] = useSearchParams();
   const [adding, setAdding] = useState(false);
-  const [result, setResult] = useState<Page<AirportListItem> | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const canSeeDeleted = can("records.delete");
   // The rows scroll inside the table card under a fixed header, so the card (and its pager) ends at the window's foot.
   const { ref: tableCard, height: tableHeight } = useFillHeight();
@@ -117,24 +115,16 @@ const AirportsList = () => {
     updateParams({ q: null, answerStatus: null, mailingState: null, page: null });
   };
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const { data } = await pyservices.get<Page<AirportListItem>>("/onboarding/airports", {
-        params: { ...filters, ...(sort ? { sort } : {}), page, limit: PAGE_SIZE },
-      });
-      setResult(data);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [filters, sort, page]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  // The shown page stays while the next one loads (a filter, sort or page change).
+  const {
+    data: result,
+    error: loadError,
+    isFetching: loading,
+  } = useQuery({
+    ...airportListQuery({ ...filters, ...(sort ? { sort } : {}), page, limit: PAGE_SIZE }),
+    placeholderData: keepPreviousData,
+  });
+  const error = loadError ? errorText(loadError) : null;
 
   const total = result?.total;
   // A page past the end (an old link, or rows deleted since) would show an empty table with no pager: go to page 1.

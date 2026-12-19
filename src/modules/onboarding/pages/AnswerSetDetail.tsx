@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Alert, Button, Card, Checkbox, Input, Modal, Space, Spin, Tooltip } from "antd";
 import toast from "react-hot-toast";
@@ -16,7 +17,10 @@ import { ANSWER_SET_SECTIONS, answerSetFlagLinks } from "../flagLinks";
 import { errorBody, errorText, formatDateTime } from "../format";
 import { ANSWER_SET_STATUSES, CHANNELS, labelOf, PARSE_METHODS } from "../labels";
 import { answerLabel, purposeLabel, useMeta } from "../meta";
-import type { AnswerSet, BankAccountMasked, Comparison } from "../types";
+import { airportKeys } from "../queries/airports";
+import { answerSetKeys, answerSetQuery } from "../queries/answerSets";
+import { dashboardKeys } from "../queries/dashboard";
+import type { BankAccountMasked, Comparison } from "../types";
 
 /** What the received answers are compared with (§4.5 `comparison.against`): said after that set's version. */
 const AGAINST_TEXT: Record<Comparison["against"], string> = {
@@ -41,9 +45,10 @@ const AnswerSetDetail = () => {
   const can = useCan();
   const location = useLocation();
   const { meta } = useMeta();
-  const [answerSet, setAnswerSet] = useState<AnswerSet | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const { data: loaded, error: loadError, isPending } = useQuery({ ...answerSetQuery(id ?? ""), enabled: Boolean(id) });
+  const answerSet = loaded ?? null;
+  const error = loadError ? errorText(loadError) : null;
 
   const [ackReasons, setAckReasons] = useState<Record<string, string>>({});
   const [ackRequiredIds, setAckRequiredIds] = useState<string[]>([]);
@@ -58,41 +63,23 @@ const AnswerSetDetail = () => {
   const [rejectError, setRejectError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
 
-  const load = useCallback(async () => {
-    if (!id) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const { data } = await pyservices.get<AnswerSet>(`/onboarding/answer-sets/${id}`);
-      setAnswerSet(data);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
+  // After a confirm, reject or correction: this set and the queue, its airport's page and the dashboard counts.
+  const airportId = answerSet?.airport.id;
+  const refresh = useCallback(
+    () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: answerSetKeys.all }),
+        airportId && queryClient.invalidateQueries({ queryKey: airportKeys.detail(airportId) }),
+        queryClient.invalidateQueries({ queryKey: airportKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+      ]).then(() => undefined),
+    [queryClient, airportId],
+  );
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  // The set these answers are compared with, for when and how it came in (the Summary's "Compared with").
+  // The set these answers are compared with, for when and how it came in (the Summary's "Compared with"); without it
+  // the row falls back to its plain wording.
   const againstId = answerSet?.comparison?.againstAnswerSetId ?? null;
-  const [against, setAgainst] = useState<AnswerSet | null>(null);
-  useEffect(() => {
-    setAgainst(null);
-    if (!againstId) return;
-    let stale = false;
-    pyservices
-      .get<AnswerSet>(`/onboarding/answer-sets/${againstId}`)
-      .then(({ data }) => {
-        if (!stale) setAgainst(data);
-      })
-      .catch(() => undefined); // the row falls back to its plain wording
-    return () => {
-      stale = true;
-    };
-  }, [againstId]);
+  const { data: against = null } = useQuery({ ...answerSetQuery(againstId ?? ""), enabled: Boolean(againstId) });
 
   // A flag link scrolls once the set is shown: #bank-accounts and #review to their card, #to-check to the first
   // low-confidence row (answers or contacts, both marked LOW_CONFIDENCE_ROW). location.key makes a second click on the
@@ -126,7 +113,7 @@ const AnswerSetDetail = () => {
       setAckReasons({});
       setAckRequiredIds([]);
       setConfirmReason("");
-      await load();
+      await refresh();
     } catch (err) {
       const body = errorBody(err);
       if (body?.code === "mismatch_ack_required") {
@@ -150,7 +137,7 @@ const AnswerSetDetail = () => {
       toast.success("Answers rejected.");
       setRejectOpen(false);
       setReviewNote("");
-      await load();
+      await refresh();
     } catch (err) {
       setRejectError(errorText(err));
     } finally {
@@ -207,7 +194,7 @@ const AnswerSetDetail = () => {
       </div>
 
       {error && <Alert type="error" showIcon message={error} className="!mb-4" />}
-      <Spin spinning={loading && !answerSet}>
+      <Spin spinning={Boolean(id) && isPending}>
         {answerSet && (
           <div className="grid min-w-0 grid-cols-1 gap-4 [&>*]:min-w-0">
             <Card title="Summary">
@@ -315,7 +302,7 @@ const AnswerSetDetail = () => {
               meta={meta}
               correcting={correcting}
               canReveal={can("bank.reveal")}
-              onSaved={load}
+              onSaved={refresh}
             />
 
             <FollowupsCard answerSet={answerSet} meta={meta} canReview={can("answers.review")} />
@@ -399,7 +386,7 @@ const AnswerSetDetail = () => {
           canSetMailRole={can("airport_mailing.edit")}
           onCreated={() => toast.success("Contact added.")}
           onUpdated={() => undefined}
-          onDone={load}
+          onDone={refresh}
           onClose={() => setAddingContact(false)}
         />
       )}

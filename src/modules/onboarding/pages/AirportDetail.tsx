@@ -38,6 +38,7 @@ import {
   airportRecipientsQuery,
   airportVendorsQuery,
 } from "../queries/airports";
+import { answerSetKeys } from "../queries/answerSets";
 import { dashboardKeys } from "../queries/dashboard";
 import { emailKeys } from "../queries/emails";
 import type {
@@ -221,6 +222,8 @@ const AirportDetail = () => {
     () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: airportKeys.detail(airportId) }),
+        queryClient.invalidateQueries({ queryKey: airportKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: answerSetKeys.all }),
         queryClient.invalidateQueries({ queryKey: emailKeys.all }),
         queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
       ]).then(() => undefined),

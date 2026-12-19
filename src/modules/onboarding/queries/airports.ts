@@ -1,14 +1,17 @@
 import { queryOptions } from "@tanstack/react-query";
 import { errorBody } from "../format";
 import type { Airport, AirportListItem, AnswerSet, AnswerSetListItem, Cycle, CycleDetail, Page, Recipient, Vendor } from "../types";
-import { getData } from "./fetch";
+import { getData, type ListParams } from "./fetch";
 
 /**
  * Airports (PRD API §7) and what hangs off one airport. Every key of one airport starts with `airportKeys.detail(id)`,
  * so refreshing that key refreshes all of them (its recipients, cycles, answers, vendors, cycle emails) after a change.
+ * `airportKeys.lists()` covers the Airports page for every set of filters.
  */
 export const airportKeys = {
   all: ["airports"] as const,
+  lists: () => [...airportKeys.all, "list"] as const,
+  list: (params: ListParams) => [...airportKeys.lists(), params] as const,
   detail: (id: string) => [...airportKeys.all, "detail", id] as const,
   part: (id: string, part: string) => [...airportKeys.detail(id), part] as const,
   cycle: (id: string, cycleId: string) => [...airportKeys.detail(id), "cycle", cycleId] as const,
@@ -16,6 +19,13 @@ export const airportKeys = {
 };
 
 const base = (id: string) => `/onboarding/airports/${id}`;
+
+/** The Airports page: one page of airports for the filters, sort and page in `params` (§7.1). */
+export const airportListQuery = (params: ListParams) =>
+  queryOptions({
+    queryKey: airportKeys.list(params),
+    queryFn: () => getData<Page<AirportListItem>>("/onboarding/airports", params),
+  });
 
 /** The first 20 airports matching a typed ICAO code or name (GET /airports?q=…), for the airport search boxes. */
 export const airportSearchQuery = (q: string) =>

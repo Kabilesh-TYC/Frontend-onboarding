@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { Alert, Button, Select, Table } from "antd";
-import pyservices from "../../../pyservices/client";
 import FlagTags from "../components/FlagTags";
 import { answerSetFlagLinks } from "../flagLinks";
 import { useCan } from "../access";
@@ -10,7 +10,8 @@ import StatusTag from "../components/StatusTag";
 import { useFillHeight } from "../fillHeight";
 import { errorText, formatDateTime } from "../format";
 import { ANSWER_SET_STATUSES, CHANNELS, labelOf, PARSE_METHODS } from "../labels";
-import type { AnswerSetListItem, Page } from "../types";
+import { answerSetListQuery } from "../queries/answerSets";
+import type { AnswerSetListItem } from "../types";
 
 const PAGE_SIZE = 50;
 
@@ -55,10 +56,6 @@ const ReviewQueue = () => {
   const [view, setView] = useState<View>("needs_review");
   const [flagFilters, setFlagFilters] = useState<FlagFilter[]>([]);
   const [flagMenuOpen, setFlagMenuOpen] = useState(false);
-  const [flagCounts, setFlagCounts] = useState<Partial<Record<FlagFilter, number>>>({});
-  const [result, setResult] = useState<Page<AnswerSetListItem> | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
 
   const params = useMemo(() => {
@@ -72,41 +69,25 @@ const ReviewQueue = () => {
     return next;
   }, [view, flagFilters, page]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const { data } = await pyservices.get<Page<AnswerSetListItem>>("/onboarding/answer-sets", { params });
-      setResult(data);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [params]);
+  // The shown page stays while the next one loads (a view, flag or page change).
+  const {
+    data: result,
+    error: loadError,
+    isFetching: loading,
+    refetch,
+  } = useQuery({ ...answerSetListQuery(params), placeholderData: keepPreviousData });
+  const error = loadError ? errorText(loadError) : null;
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  // While the flag list is open: how many sets of this view have each flag (each flag on its own).
-  useEffect(() => {
-    if (!flagMenuOpen) return;
-    let live = true;
-    Promise.all(
-      FLAG_FILTERS.map(({ key }) =>
-        pyservices
-          .get<Page<AnswerSetListItem>>("/onboarding/answer-sets", { params: { status: view, [key]: "true", page: 1, limit: 1 } })
-          .then(({ data }) => [key, data.total] as const)
-          .catch(() => [key, undefined] as const),
-      ),
-    ).then((pairs) => {
-      if (live) setFlagCounts(Object.fromEntries(pairs));
-    });
-    return () => {
-      live = false;
-    };
-  }, [flagMenuOpen, view]);
+  // While the flag list is open: how many sets of this view have each flag (each flag on its own, one row asked for).
+  const flagCountResults = useQueries({
+    queries: FLAG_FILTERS.map(({ key }) => ({
+      ...answerSetListQuery({ status: view, [key]: "true", page: 1, limit: 1 }),
+      enabled: flagMenuOpen,
+    })),
+  });
+  const flagCounts: Partial<Record<FlagFilter, number>> = Object.fromEntries(
+    FLAG_FILTERS.map(({ key }, index) => [key, flagCountResults[index].data?.total]),
+  );
 
   const waiting = view === "needs_review";
   const total = result?.total;
@@ -169,7 +150,7 @@ const ReviewQueue = () => {
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:justify-self-end">
           {flagSelect}
-          <Button onClick={load} loading={loading}>
+          <Button onClick={() => refetch()} loading={loading}>
             Refresh
           </Button>
         </div>
