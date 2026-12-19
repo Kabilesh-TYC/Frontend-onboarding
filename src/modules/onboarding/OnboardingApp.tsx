@@ -1,16 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { Alert, Button, Spin } from "antd";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import pyservices from "../../pyservices/client";
 import { AccessContext, type OnboardingAccess } from "./access";
 import { errorText } from "./format";
+import { meQuery, myPermissionsQuery } from "./queries/access";
 import { makeQueryClient } from "./queryClient";
 import { useOnboardingShell } from "./shell";
 import ButtonStyle from "./components/ButtonStyle";
 import "./scrollbars.css";
-import type { Me, MyPermissions } from "./types";
 import Access from "./pages/Access";
 import AiUsage from "./pages/AiUsage";
 import AirportDetail from "./pages/AirportDetail";
@@ -30,49 +29,41 @@ import ReplyDetail from "./pages/ReplyDetail";
 import ReviewQueue from "./pages/ReviewQueue";
 import Settings from "./pages/Settings";
 
-type LoadState =
-  | { status: "loading" }
-  | { status: "denied" }
-  | { status: "error"; message: string }
-  | { status: "ready"; me: Me; permissions: string[] };
-
 /** The setting groups an admin may see (§17); a confirmed superadmin sees every key. */
 const SETTINGS_PERMISSIONS = ["mailing.toggle", "mailing_settings.edit", "ai_settings.edit"];
 
 /**
+ * What the module shows. Data already loaded wins over a failed refetch in the background, so the screen keeps
+ * working; a 403, or no `view` permission, shows the "no access" page.
+ */
+const accessStatus = (
+  meLoaded: boolean,
+  permissions: string[] | undefined,
+  failure: Error | null
+): "loading" | "denied" | "error" | "ready" => {
+  if (meLoaded && permissions) return permissions.includes("view") ? "ready" : "denied";
+  if (!failure) return "loading";
+  return isAxiosError(failure) && failure.response?.status === 403 ? "denied" : "error";
+};
+
+/**
  * The onboarding module (PRD API §26, B43): its own header and menu, nested routes under /onboarding/*. Loads
  * GET /me and GET /onboarding/my-permissions first; without `view` (or on 403) only the "no access" page is shown.
- * The Access page is for confirmed superadmins (/me role "superadmin") only. The permission keys are passed to the
+ * Both are queries (queries/access.ts), fetched again when the tab comes back into view. The Access page is for
+ * confirmed superadmins (/me role "superadmin") only. The permission keys are passed to the
  * pages through AccessContext; menu items, routes and buttons follow them (B45), the API still decides.
  */
 const OnboardingLayout = () => {
   const { exitAction } = useOnboardingShell();
-  const [state, setState] = useState<LoadState>({ status: "loading" });
+  const meResult = useQuery(meQuery());
+  const permissionsResult = useQuery(myPermissionsQuery());
 
-  const load = useCallback(async () => {
-    setState({ status: "loading" });
-    try {
-      const [meResponse, permissionsResponse] = await Promise.all([
-        pyservices.get<Me>("/me"),
-        pyservices.get<MyPermissions>("/onboarding/my-permissions"),
-      ]);
-      if (!permissionsResponse.data.permissions.includes("view")) {
-        setState({ status: "denied" });
-        return;
-      }
-      setState({ status: "ready", me: meResponse.data, permissions: permissionsResponse.data.permissions });
-    } catch (err) {
-      if (isAxiosError(err) && err.response?.status === 403) {
-        setState({ status: "denied" });
-      } else {
-        setState({ status: "error", message: errorText(err) });
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const failure = meResult.error ?? permissionsResult.error;
+  const status = accessStatus(meResult.data !== undefined, permissionsResult.data, failure);
+  const retry = () => {
+    meResult.refetch();
+    permissionsResult.refetch();
+  };
 
   // Slim scrollbars that show only while scrolling or on hover, their space kept (scrollbars.css), only while the
   // module is open. Any scroll (the page or an inner area) marks the page as scrolling for 0.9 s.
@@ -94,10 +85,10 @@ const OnboardingLayout = () => {
     };
   }, []);
 
-  const me = state.status === "ready" ? state.me : null;
+  const me = status === "ready" ? meResult.data ?? null : null;
   const name = me ? [me.firstName, me.lastName].filter(Boolean).join(" ") || me.email || me.userId : null;
   const isSuperadmin = me?.role === "superadmin";
-  const permissions = state.status === "ready" ? state.permissions : [];
+  const permissions = status === "ready" ? permissionsResult.data ?? [] : [];
   const access: OnboardingAccess = { permissions, isSuperadmin };
   const canImport = permissions.includes("import.upload");
   const { pathname } = useLocation();
@@ -163,19 +154,23 @@ const OnboardingLayout = () => {
         </header>
 
         <main>
-          {state.status === "loading" && (
+          {status === "loading" && (
             <div className="flex justify-center p-12">
               <Spin size="large" />
             </div>
           )}
-          {state.status === "denied" && <NoAccess />}
-          {state.status === "error" && (
+          {status === "denied" && <NoAccess />}
+          {status === "error" && (
             <div className="p-4 md:p-6">
               <Alert
                 type="error"
                 showIcon
-                message={state.message}
-                action={<Button onClick={load}>Retry</Button>}
+                message={errorText(failure)}
+                action={
+                  <Button onClick={retry} loading={meResult.isFetching || permissionsResult.isFetching}>
+                    Retry
+                  </Button>
+                }
               />
             </div>
           )}

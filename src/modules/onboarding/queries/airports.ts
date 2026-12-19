@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { errorBody } from "../format";
-import type { Airport, AnswerSet, AnswerSetListItem, Cycle, CycleDetail, Recipient, Vendor } from "../types";
+import type { Airport, AirportListItem, AnswerSet, AnswerSetListItem, Cycle, CycleDetail, Page, Recipient, Vendor } from "../types";
 import { getData } from "./fetch";
 
 /**
@@ -12,9 +12,17 @@ export const airportKeys = {
   detail: (id: string) => [...airportKeys.all, "detail", id] as const,
   part: (id: string, part: string) => [...airportKeys.detail(id), part] as const,
   cycle: (id: string, cycleId: string) => [...airportKeys.detail(id), "cycle", cycleId] as const,
+  search: (q: string) => [...airportKeys.all, "search", q] as const,
 };
 
 const base = (id: string) => `/onboarding/airports/${id}`;
+
+/** The first 20 airports matching a typed ICAO code or name (GET /airports?q=…), for the airport search boxes. */
+export const airportSearchQuery = (q: string) =>
+  queryOptions({
+    queryKey: airportKeys.search(q),
+    queryFn: () => getData<Page<AirportListItem>>("/onboarding/airports", { q, limit: 20 }).then((data) => data.items),
+  });
 
 export const airportQuery = (id: string) =>
   queryOptions({

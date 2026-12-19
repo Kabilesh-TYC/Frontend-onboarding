@@ -1,18 +1,18 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Alert, Button, DatePicker, Select } from "antd";
 import type { Dayjs } from "dayjs";
 import pyservices from "../../../pyservices/client";
 import { AccessContext, useCan } from "../access";
+import { useAirportSearch } from "../airportSearch";
 import ChangeSetTable, { CHANGE_ACTIONS } from "../components/ChangeSetTable";
 import ExportButton from "../components/ExportButton";
 import PillNav from "../components/PillNav";
 import { errorText } from "../format";
 import { SOURCE_HEADLINES } from "../historyLabels";
 import { useMeta } from "../meta";
-import type { AirportListItem, ChangeSetItem, Option, Page } from "../types";
+import type { ChangeSetItem, Option, Page } from "../types";
 
 const PAGE_SIZE = 50;
-const SEARCH_DELAY_MS = 300;
 
 type Module = "onboarding" | "core";
 
@@ -53,10 +53,7 @@ const History = () => {
   const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
   const [airport, setAirport] = useState<Option | null>(null);
   const [showAll, setShowAll] = useState(false); // B48: off = only changed / removed
-  const [airportOptions, setAirportOptions] = useState<Option[]>([]);
-  const [lookupError, setLookupError] = useState<string | null>(null);
-  const searchTimer = useRef<number | undefined>(undefined);
-  const searchSeq = useRef(0);
+  const airportSearch = useAirportSearch();
 
   const core = isSuperadmin && module === "core";
   const source = sources.join(",");
@@ -98,26 +95,6 @@ const History = () => {
     load();
   }, [load]);
 
-  useEffect(() => () => window.clearTimeout(searchTimer.current), []);
-
-  /** GET /airports?q=…&limit=20, debounced; only the newest answer is used. */
-  const searchAirports = (text: string) => {
-    window.clearTimeout(searchTimer.current);
-    const q = text.trim().slice(0, 100);
-    if (!q) return;
-    searchTimer.current = window.setTimeout(async () => {
-      const seq = ++searchSeq.current;
-      try {
-        const { data } = await pyservices.get<Page<AirportListItem>>("/onboarding/airports", { params: { q, limit: 20 } });
-        if (seq !== searchSeq.current) return;
-        setAirportOptions(data.items.map((item) => ({ value: item.id, label: `${item.icaoCode} · ${item.name}` })));
-        setLookupError(null);
-      } catch (err) {
-        if (seq === searchSeq.current) setLookupError(errorText(err));
-      }
-    }, SEARCH_DELAY_MS);
-  };
-
   // Every filter change starts again at page 1.
   const filter =
     <T,>(set: (value: T) => void) =>
@@ -128,8 +105,8 @@ const History = () => {
 
   // The chosen airport stays selectable (with its label) after a new search.
   const shownAirports = airport
-    ? [airport, ...airportOptions.filter((option) => option.value !== airport.value)]
-    : airportOptions;
+    ? [airport, ...airportSearch.options.filter((option) => option.value !== airport.value)]
+    : airportSearch.options;
 
   const sourceOptions = (meta?.historySources ?? []).map((option) => ({
     value: option.value,
@@ -180,7 +157,7 @@ const History = () => {
               filterOption={false}
               value={airport?.value}
               options={shownAirports}
-              onSearch={searchAirports}
+              onSearch={airportSearch.search}
               onChange={(value: string | undefined) =>
                 filter(setAirport)(shownAirports.find((option) => option.value === value) ?? null)
               }
@@ -232,7 +209,7 @@ const History = () => {
           )}
         </div>
       </div>
-      {lookupError && <Alert type="error" showIcon message={lookupError} className="!mb-3" />}
+      {airportSearch.lookupError && <Alert type="error" showIcon message={airportSearch.lookupError} className="!mb-3" />}
       {error && <Alert type="error" showIcon message={error} className="!mb-3" />}
 
       <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">

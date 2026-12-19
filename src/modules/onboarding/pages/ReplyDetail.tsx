@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Card, Checkbox, Collapse, Select, Spin, Tooltip } from "antd";
 import toast from "react-hot-toast";
 import pyservices from "../../../pyservices/client";
 import { useCan } from "../access";
+import { useAirportSearch } from "../airportSearch";
 import BackButton from "../components/BackButton";
 import ActionModal from "../components/ActionModal";
 import InfoRow from "../components/InfoRow";
@@ -20,12 +21,10 @@ import {
 } from "../labels";
 import { optionLabel, useMeta, valueLabel } from "../meta";
 import { getRaw } from "../raw";
-import type { AirportListItem, EmailListItem, Page, ReplyDetail as Reply } from "../types";
+import type { EmailListItem, Page, ReplyDetail as Reply } from "../types";
 
 type Pending = "assign" | "ignore" | "reprocess";
 type Choice = { value: string; label: string };
-
-const SEARCH_DELAY_MS = 300;
 
 /** How the reply was tied to its airport (ck_oie_matched_by). */
 const MATCHED_BY: Record<string, string> = {
@@ -97,13 +96,12 @@ const ReplyDetail = () => {
 
   const [pending, setPending] = useState<Pending | null>(null);
   const [airportId, setAirportId] = useState<string | null>(null);
-  const [airportOptions, setAirportOptions] = useState<Choice[]>([]);
   const [emailId, setEmailId] = useState<string | null>(null);
   const [emailOptions, setEmailOptions] = useState<Choice[]>([]);
-  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [emailLookupError, setEmailLookupError] = useState<string | null>(null);
   const [asReply, setAsReply] = useState(false);
-  const searchTimer = useRef<number | undefined>(undefined);
-  const searchSeq = useRef(0);
+  const airportSearch = useAirportSearch();
+  const lookupError = airportSearch.lookupError ?? emailLookupError;
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -123,8 +121,6 @@ const ReplyDetail = () => {
     load();
   }, [load]);
 
-  useEffect(() => () => window.clearTimeout(searchTimer.current), []);
-
   const base = `/onboarding/replies/${id}`;
 
   const showText = async () => {
@@ -143,29 +139,11 @@ const ReplyDetail = () => {
   const open = (next: Pending) => {
     setPending(next);
     setAirportId(null);
-    setAirportOptions([]);
+    airportSearch.clear();
     setEmailId(null);
     setEmailOptions([]);
-    setLookupError(null);
+    setEmailLookupError(null);
     setAsReply(false);
-  };
-
-  /** GET /airports?q=…&limit=20, debounced; only the newest answer is used. */
-  const searchAirports = (text: string) => {
-    window.clearTimeout(searchTimer.current);
-    const q = text.trim().slice(0, 100);
-    if (!q) return;
-    searchTimer.current = window.setTimeout(async () => {
-      const seq = ++searchSeq.current;
-      try {
-        const { data } = await pyservices.get<Page<AirportListItem>>("/onboarding/airports", { params: { q, limit: 20 } });
-        if (seq !== searchSeq.current) return;
-        setAirportOptions(data.items.map((airport) => ({ value: airport.id, label: `${airport.icaoCode} · ${airport.name}` })));
-        setLookupError(null);
-      } catch (err) {
-        if (seq === searchSeq.current) setLookupError(errorText(err));
-      }
-    }, SEARCH_DELAY_MS);
   };
 
   /** The airport's request and reminder emails (GET /emails, newest first) for the optional email. */
@@ -186,9 +164,9 @@ const ReplyDetail = () => {
           }`,
         }))
       );
-      setLookupError(null);
+      setEmailLookupError(null);
     } catch (err) {
-      setLookupError(errorText(err));
+      setEmailLookupError(errorText(err));
     }
   };
 
@@ -557,8 +535,8 @@ const ReplyDetail = () => {
               placeholder="Type an ICAO code or a name"
               filterOption={false}
               value={airportId ?? undefined}
-              options={airportOptions}
-              onSearch={searchAirports}
+              options={airportSearch.options}
+              onSearch={airportSearch.search}
               onChange={(value: string | undefined) => chooseAirport(value ?? null)}
               notFoundContent={null}
             />

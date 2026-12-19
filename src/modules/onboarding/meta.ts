@@ -1,37 +1,12 @@
-import { useEffect, useState } from "react";
-import pyservices from "../../pyservices/client";
+import { useQuery } from "@tanstack/react-query";
 import { errorText } from "./format";
+import { metaQuery } from "./queries/meta";
 import type { BankAccountMasked, Meta, MetaQuestion, Option } from "./types";
 
-let cached: Promise<Meta> | null = null;
-
-/** GET /onboarding/meta (§5.4), loaded once per tab; a failed load is retried by the next page that asks. */
-const loadMeta = (): Promise<Meta> => {
-  if (!cached) {
-    const request = pyservices.get<Meta>("/onboarding/meta").then((response) => response.data);
-    request.catch(() => {
-      cached = null;
-    });
-    cached = request;
-  }
-  return cached;
-};
-
+/** The fixed lists of GET /onboarding/meta (queries/meta.ts); `meta` is null until they arrive. */
 export const useMeta = (): { meta: Meta | null; metaError: string | null } => {
-  const [meta, setMeta] = useState<Meta | null>(null);
-  const [metaError, setMetaError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    loadMeta()
-      .then((data) => live && setMeta(data))
-      .catch((err) => live && setMetaError(errorText(err)));
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  return { meta, metaError };
+  const { data, error } = useQuery(metaQuery());
+  return { meta: data ?? null, metaError: error ? errorText(error) : null };
 };
 
 /** The label of a value in a meta option list, or the value itself. */
