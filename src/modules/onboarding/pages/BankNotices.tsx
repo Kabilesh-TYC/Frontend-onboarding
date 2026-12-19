@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { Alert, Button, Modal, Table, Tag, Tooltip } from "antd";
 import { Info } from "lucide-react";
@@ -11,7 +12,11 @@ import PillNav from "../components/PillNav";
 import { ANSWER_SET_SECTIONS } from "../flagLinks";
 import { errorText, formatDateTime } from "../format";
 import { optionLabel, useMeta, valueLabel } from "../meta";
-import type { BankNoticeItem, EmailDetail, Page } from "../types";
+import { bankNoticeKeys, bankNoticeListQuery } from "../queries/bankNotices";
+import { dashboardKeys } from "../queries/dashboard";
+import { emailKeys } from "../queries/emails";
+import { historyKeys } from "../queries/history";
+import type { BankNoticeItem, EmailDetail } from "../types";
 
 const PAGE_SIZE = 50;
 const DISCARD_REASON_MAX = 500; // §3.1
@@ -67,44 +72,49 @@ const BankNotices = () => {
   const navigate = useNavigate();
   const { meta, metaError } = useMeta();
   const [view, setView] = useState<View>("waiting");
-  const [result, setResult] = useState<Page<BankNoticeItem> | null>(null);
   const [page, setPage] = useState(1);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [preview, setPreview] = useState<BankNoticeItem | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [opening, setOpening] = useState<string | null>(null); // the notice whose lockVersion is being read
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const { data } = await pyservices.get<Page<BankNoticeItem>>("/onboarding/bank-notices", {
-        params: { status: (VIEWS.find((item) => item.value === view)?.statuses ?? []).join(","), page, limit: PAGE_SIZE },
-      });
-      setResult(data);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [view, page]);
+  const queryClient = useQueryClient();
+  // The shown page stays while the next one loads (a tab or page change).
+  const {
+    data: result,
+    error: loadError,
+    isFetching: loading,
+    refetch,
+  } = useQuery({
+    ...bankNoticeListQuery({
+      status: (VIEWS.find((item) => item.value === view)?.statuses ?? []).join(","),
+      page,
+      limit: PAGE_SIZE,
+    }),
+    placeholderData: keepPreviousData,
+  });
+  const error = actionError ?? (loadError ? errorText(loadError) : null);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  /** After an approve or discard: the notices, the emails (a notice is one), the history and the dashboard. */
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: bankNoticeKeys.all }),
+      queryClient.invalidateQueries({ queryKey: emailKeys.all }),
+      queryClient.invalidateQueries({ queryKey: historyKeys.all }),
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+    ]);
 
   const showPreview = (notice: BankNoticeItem) => setPreview(notice);
 
   const open = async (kind: Pending["kind"], notice: BankNoticeItem) => {
     setOpening(notice.id);
-    setError(null);
+    setActionError(null);
     try {
       const { data } = await pyservices.get<EmailDetail>(`/onboarding/emails/${notice.id}`);
       setPreview(null);
       setPending({ kind, notice, lockVersion: data.lockVersion });
     } catch (err) {
-      setError(errorText(err));
+      setActionError(errorText(err));
     } finally {
       setOpening(null);
     }
@@ -122,7 +132,7 @@ const BankNotices = () => {
         toast.success("Notice discarded.");
       }
     } finally {
-      await load();
+      await refresh();
     }
   };
 
@@ -167,12 +177,12 @@ const BankNotices = () => {
           />
         </div>
         <div className="lg:justify-self-end">
-          <Button onClick={load} loading={loading}>
+          <Button onClick={() => refetch()} loading={loading}>
             Refresh
           </Button>
         </div>
       </div>
-      {error && <Alert type="error" showIcon message={error} className="!mb-4" closable onClose={() => setError(null)} />}
+      {error && <Alert type="error" showIcon message={error} className="!mb-4" closable onClose={() => setActionError(null)} />}
       {metaError && <Alert type="warning" showIcon message={metaError} className="!mb-4" />}
       {!!total && (
         <div className="mb-3 text-xs text-slate-500">

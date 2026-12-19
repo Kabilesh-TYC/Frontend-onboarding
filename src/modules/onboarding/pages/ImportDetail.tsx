@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Card, Radio, Select, Spin, Table, Tabs } from "antd";
 import toast from "react-hot-toast";
@@ -10,12 +11,15 @@ import { useFillHeight } from "../fillHeight";
 import { errorBody, errorText, formatBytes, formatDateTime, formatPlain, isStale } from "../format";
 import type { StatusLabel } from "../labels";
 import { optionLabel, useMeta, valueLabel } from "../meta";
+import { airportKeys } from "../queries/airports";
+import { dashboardKeys } from "../queries/dashboard";
+import { historyKeys } from "../queries/history";
+import { importKeys, importQuery, importRowsQuery } from "../queries/imports";
 import { dispositionFilename, getRaw, saveBlob } from "../raw";
-import type { Import, ImportDiff, ImportRow, Page } from "../types";
+import type { Import, ImportDiff, ImportRow } from "../types";
 import ToggleSwitch from "../components/ToggleSwitch";
 
 /** The largest `limit` of a list (PRD API §3); every row of a sheet is loaded so the table can sort them all. */
-const FETCH_LIMIT = 100;
 /** Rows per page of the table; the pages are made here, over every loaded row. */
 const PAGE_SIZES = [20, 50, 100];
 /** Email-set diffs always follow the file (§19.2 step 6); not decidable (§19.3). */
@@ -127,60 +131,44 @@ const ImportDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { meta, metaError } = useMeta();
-  const [item, setItem] = useState<Import | null>(null);
-  const [rows, setRows] = useState<ImportRow[] | null>(null);
   const [sheet, setSheet] = useState<Sheet>("airports");
   const [actions, setActions] = useState<string[]>([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
   // The preview's rows scroll under a fixed header, the card ending at the bottom of the window (12px: the card's padding).
   const { ref: previewBox, height: previewHeight } = useFillHeight(12);
-  const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [startMailing, setStartMailing] = useState(false);
   const [dataChanged, setDataChanged] = useState(false);
   const [applied, setApplied] = useState(false);
 
-  /** The latest load; an earlier one that ends after it changes nothing (decisions and filters reload quickly). */
-  const loadSeq = useRef(0);
+  const queryClient = useQueryClient();
+  const importResult = useQuery({ ...importQuery(id ?? ""), enabled: Boolean(id) });
+  // The table keeps the shown rows while another sheet or filter loads.
+  const rowsResult = useQuery({
+    ...importRowsQuery(id ?? "", sheet, actions),
+    enabled: Boolean(id),
+    placeholderData: keepPreviousData,
+  });
+  const item = importResult.data ?? null;
+  const rows = rowsResult.data ?? null;
+  const loadError = importResult.error ?? rowsResult.error;
+  const error = loadError ? errorText(loadError) : null;
+  const loading = importResult.isFetching || rowsResult.isFetching;
 
-  const load = useCallback(async () => {
-    if (!id) return;
-    const seq = ++loadSeq.current;
-    setLoading(true);
-    setError(null);
-    try {
-      // Every row of the sheet (a master list has a few hundred), page by page, so sorting covers all of them.
-      const fetchRows = async (): Promise<ImportRow[]> => {
-        const all: ImportRow[] = [];
-        for (let next = 1; ; next += 1) {
-          const params: Record<string, string | number> = { sheet, page: next, limit: FETCH_LIMIT };
-          if (actions.length) params.action = actions.join(",");
-          const { data } = await pyservices.get<Page<ImportRow>>(`/onboarding/imports/${id}/rows`, { params });
-          all.push(...data.items);
-          if (next >= data.totalPages) return all;
-        }
-      };
-      const [importResponse, allRows] = await Promise.all([
-        pyservices.get<Import>(`/onboarding/imports/${id}`),
-        fetchRows(),
-      ]);
-      if (seq !== loadSeq.current) return;
-      setItem(importResponse.data);
-      setRows(allRows);
-    } catch (err) {
-      if (seq === loadSeq.current) setError(errorText(err));
-    } finally {
-      if (seq === loadSeq.current) setLoading(false);
-    }
-  }, [id, sheet, actions]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  /**
+   * After a decision, rebuild, apply or cancel: this import and its rows, the imports list; an apply also changes the
+   * airports, their history and the dashboard, which are marked to load again when next shown.
+   */
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: importKeys.all }),
+      queryClient.invalidateQueries({ queryKey: airportKeys.all }),
+      queryClient.invalidateQueries({ queryKey: historyKeys.all }),
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+    ]);
 
   const base = `/onboarding/imports/${id}`;
   const previewReady = item?.status === "preview_ready";
@@ -203,7 +191,7 @@ const ImportDetail = () => {
     } finally {
       setBusy(false);
     }
-    await load();
+    await refresh();
   };
 
   /**
@@ -215,11 +203,13 @@ const ImportDetail = () => {
     setActionError(null);
     try {
       const { data } = await pyservices.patch<ImportRow>(`${base}/rows/${row.id}`, body);
-      setRows((current) => (current ? current.map((other) => (other.id === data.id ? data : other)) : current));
+      queryClient.setQueryData(importRowsQuery(id ?? "", sheet, actions).queryKey, (current) =>
+        current?.map((other) => (other.id === data.id ? data : other)),
+      );
     } catch (err) {
       setActionError(errorText(err));
     }
-    await load();
+    await refresh();
   };
 
   const download = async () => {
@@ -258,7 +248,7 @@ const ImportDetail = () => {
       if (errorBody(err)?.code !== "data_changed") throw err; // shown in the modal
       setDataChanged(true); // shown on the page with the rebuild button; the modal closes
     } finally {
-      await load();
+      await refresh();
     }
   };
 
@@ -267,7 +257,7 @@ const ImportDetail = () => {
       await pyservices.post(`${base}/cancel`, { reason });
       toast.success("Import cancelled.");
     } finally {
-      await load();
+      await refresh();
     }
   };
 
@@ -422,7 +412,7 @@ const ImportDetail = () => {
       {actionError && (
         <Alert type="error" showIcon message={actionError} className="!mb-4" closable onClose={() => setActionError(null)} />
       )}
-      <Spin spinning={loading && !item}>
+      <Spin spinning={Boolean(id) && importResult.isPending}>
         {item && counts && (
           <div className="grid min-w-0 gap-4 [&>*]:min-w-0">
             <div className="flex flex-wrap items-start justify-between gap-3">

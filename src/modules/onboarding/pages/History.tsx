@@ -1,7 +1,7 @@
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Alert, Button, DatePicker, Select } from "antd";
 import type { Dayjs } from "dayjs";
-import pyservices from "../../../pyservices/client";
 import { AccessContext, useCan } from "../access";
 import { useAirportSearch } from "../airportSearch";
 import ChangeSetTable, { CHANGE_ACTIONS } from "../components/ChangeSetTable";
@@ -10,7 +10,8 @@ import PillNav from "../components/PillNav";
 import { errorText } from "../format";
 import { SOURCE_HEADLINES } from "../historyLabels";
 import { useMeta } from "../meta";
-import type { ChangeSetItem, Option, Page } from "../types";
+import { historyListQuery } from "../queries/history";
+import type { Option } from "../types";
 
 const PAGE_SIZE = 50;
 
@@ -42,10 +43,7 @@ const History = () => {
   const { isSuperadmin } = useContext(AccessContext);
   const can = useCan();
   const { meta, metaError } = useMeta();
-  const [result, setResult] = useState<Page<ChangeSetItem> | null>(null);
   const [page, setPage] = useState(1);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
 
   const [module, setModule] = useState<Module>("onboarding");
   const [sources, setSources] = useState<string[]>([]);
@@ -75,25 +73,13 @@ const History = () => {
     return params;
   }, [source, actorType, occurredFrom, occurredTo, airportId, core, showAll]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const { data } = await pyservices.get<Page<ChangeSetItem>>("/onboarding/history", {
-        params: { ...filters, page, limit: PAGE_SIZE },
-      });
-      setResult(data);
-    } catch (err) {
-      setResult(null);
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [page, filters]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  // The shown page stays while the next one loads (a filter or page change).
+  const {
+    data: result,
+    error: loadError,
+    isFetching: loading,
+  } = useQuery({ ...historyListQuery({ ...filters, page, limit: PAGE_SIZE }), placeholderData: keepPreviousData });
+  const error = loadError ? errorText(loadError) : null;
 
   // Every filter change starts again at page 1.
   const filter =
@@ -216,7 +202,7 @@ const History = () => {
         {/* Remounted when the airport scope changes, so no expanded row keeps a detail of the other scope. */}
         <ChangeSetTable
           key={airportId ?? ""}
-          result={result}
+          result={result ?? null}
           loading={loading}
           page={page}
           pageSize={PAGE_SIZE}

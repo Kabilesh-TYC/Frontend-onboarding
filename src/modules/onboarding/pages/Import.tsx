@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Alert, Button, Spin, Table, Upload } from "antd";
 import toast from "react-hot-toast";
@@ -7,7 +8,8 @@ import BackButton from "../components/BackButton";
 import StatusTag from "../components/StatusTag";
 import { errorText, formatDateTime } from "../format";
 import { IMPORT_STATUSES, labelOf } from "../labels";
-import type { Import, Page } from "../types";
+import { importKeys, importListQuery } from "../queries/imports";
+import type { Import } from "../types";
 
 const PAGE_SIZE = 50;
 const MAX_BYTES = 5 * 1024 * 1024; // §19.1: 5 MiB (413 above)
@@ -36,34 +38,19 @@ const changesText = (row: Import): { main: string; extra: string[] } => ({
  */
 const ImportPage = () => {
   const navigate = useNavigate();
-  const [result, setResult] = useState<Page<Import> | null>(null);
-  const [newest, setNewest] = useState<Import | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [page, setPage] = useState(1);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [listResponse, newestResponse] = await Promise.all([
-        pyservices.get<Page<Import>>("/onboarding/imports", { params: { page, limit: PAGE_SIZE } }),
-        pyservices.get<Page<Import>>("/onboarding/imports", { params: { page: 1, limit: 1 } }),
-      ]);
-      setResult(listResponse.data);
-      setNewest(newestResponse.data.items[0] ?? null);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [page]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  // The shown page stays while the next one loads. The newest import, whatever the page, says whether one is open.
+  const list = useQuery({ ...importListQuery({ page, limit: PAGE_SIZE }), placeholderData: keepPreviousData });
+  const newestResult = useQuery({ ...importListQuery({ page: 1, limit: 1 }), select: (data) => data.items[0] ?? null });
+  const result = list.data;
+  const newest = newestResult.data ?? null;
+  const loadError = list.error ?? newestResult.error;
+  const error = loadError ? errorText(loadError) : null;
+  const loading = list.isFetching;
 
   const upload = async (file: File) => {
     setUploadError(null);
@@ -83,6 +70,7 @@ const ImportPage = () => {
       // §19.1: a file that cannot be parsed still answers 201, with status "failed" (its page shows `error`).
       if (data.status === "failed") toast.error("The file was stored but could not be read.");
       else toast.success("Preview ready.");
+      queryClient.invalidateQueries({ queryKey: importKeys.all });
       navigate(`/onboarding/import/${data.id}`);
     } catch (err) {
       setUploadError(errorText(err));
