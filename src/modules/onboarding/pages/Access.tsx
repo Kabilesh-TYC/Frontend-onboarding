@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Input, Modal, Spin, Table, Tag, Tooltip } from "antd";
 import toast from "react-hot-toast";
 import pyservices from "../../../pyservices/client";
 import { errorText, formatDateTime } from "../format";
+import {
+  accessKeys,
+  adminPermissionsQuery,
+  adminsQuery,
+  permissionCatalogQuery,
+  superadminsQuery,
+} from "../queries/access";
 import type { AdminItem, AdminPermissionItem, AdminPermissions, CatalogItem, SuperadminItem } from "../types";
 import ToggleSwitch from "../components/ToggleSwitch";
 import AddAdminModal from "../components/AddAdminModal";
@@ -80,14 +88,7 @@ const superadminRows = (admins: AdminItem[], superadmins: SuperadminItem[]): Sup
  * permissions by catalogue group. A permission set for the admin shows "Changed" and can go back to the default.
  */
 const Access = () => {
-  const [admins, setAdmins] = useState<AdminItem[]>([]);
-  const [superadmins, setSuperadmins] = useState<SuperadminItem[]>([]);
-  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
-  const [permissions, setPermissions] = useState<Record<string, AdminPermissions>>({});
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  /** B105: true only with PyServices' own login (AUTH_SOURCE=local); with Node's, admins are created in SimplyFly. */
-  const [canCreateAdmins, setCanCreateAdmins] = useState(false);
+  const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
 
   const [pending, setPending] = useState<Pending | null>(null);
@@ -95,36 +96,30 @@ const Access = () => {
   const [pendingError, setPendingError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [adminsResponse, superadminsResponse, catalogResponse] = await Promise.all([
-        pyservices.get<{ items: AdminItem[]; canCreateAdmins?: boolean }>("/onboarding/admins"),
-        pyservices.get<{ items: SuperadminItem[] }>("/onboarding/superadmins"),
-        pyservices.get<{ items: CatalogItem[] }>("/onboarding/permissions/catalog"),
-      ]);
-      const nodeAdmins = adminsResponse.data.items.filter((admin) => admin.nodeRole === "admin");
-      const permissionResponses = await Promise.all(
-        nodeAdmins.map((admin) =>
-          pyservices.get<AdminPermissions>(`/onboarding/admins/${encodeURIComponent(admin.userId)}/permissions`)
-        )
-      );
-      setAdmins(adminsResponse.data.items);
-      setCanCreateAdmins(adminsResponse.data.canCreateAdmins === true);
-      setSuperadmins(superadminsResponse.data.items);
-      setCatalog(catalogResponse.data.items);
-      setPermissions(Object.fromEntries(permissionResponses.map((response) => [response.data.userId, response.data])));
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const adminsResult = useQuery(adminsQuery());
+  const superadminsResult = useQuery(superadminsQuery());
+  const catalogResult = useQuery(permissionCatalogQuery());
+  const admins = adminsResult.data?.items ?? [];
+  /** B105: true only with PyServices' own login (AUTH_SOURCE=local); with Node's, admins are created in SimplyFly. */
+  const canCreateAdmins = adminsResult.data?.canCreateAdmins === true;
+  const superadmins = superadminsResult.data ?? [];
+  const catalog = catalogResult.data ?? [];
+  // Each Node admin's permissions, one query per admin once the admins are known.
+  const permissionResults = useQueries({
+    queries: admins
+      .filter((admin) => admin.nodeRole === "admin")
+      .map((admin) => adminPermissionsQuery(admin.userId)),
+  });
+  const permissions: Record<string, AdminPermissions> = Object.fromEntries(
+    permissionResults.flatMap((result) => (result.data ? [[result.data.userId, result.data]] : [])),
+  );
+  const results = [adminsResult, superadminsResult, catalogResult, ...permissionResults];
+  const loadError = results.find((result) => result.error)?.error;
+  const error = loadError ? errorText(loadError) : null;
+  const loading = results.some((result) => result.isPending);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  /** After a change here, or a new admin: everything on this page, and the signed-in user's own permissions. */
+  const refresh = () => queryClient.invalidateQueries({ queryKey: accessKeys.all });
 
   const open = (next: Pending) => {
     setPending(next);
@@ -158,7 +153,7 @@ const Access = () => {
         toast.success("Permission changed.");
       }
       setPending(null);
-      await load();
+      await refresh();
     } catch (err) {
       setPendingError(errorText(err));
     } finally {
@@ -410,7 +405,7 @@ const Access = () => {
         </label>
         {pendingError && <Alert className="!mt-2" type="error" showIcon message={pendingError} />}
       </Modal>
-      <AddAdminModal open={adding} onClose={() => setAdding(false)} onCreated={load} />
+      <AddAdminModal open={adding} onClose={() => setAdding(false)} onCreated={refresh} />
     </div>
   );
 };

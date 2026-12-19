@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Input, InputNumber, Select, Spin, Tag } from "antd";
 import toast from "react-hot-toast";
 import pyservices from "../../../pyservices/client";
@@ -6,6 +7,9 @@ import ActionModal from "../components/ActionModal";
 import PricesEditor, { type Prices } from "../components/PricesEditor";
 import TemplatePreviewModal, { TEMPLATE_VERSION_PREFIX } from "../components/TemplatePreviewModal";
 import { errorBody, errorText, formatDateTime } from "../format";
+import { airportKeys } from "../queries/airports";
+import { dashboardKeys } from "../queries/dashboard";
+import { settingOptionsQuery, settingsKeys, settingsQuery } from "../queries/settings";
 import {
   choiceLabel,
   SETTING_META,
@@ -56,10 +60,8 @@ const isPrices = (value: unknown): value is Prices => typeof value === "object" 
  * each key's lockVersion); a bar at the bottom of the screen shows them while unsaved.
  */
 const Settings = () => {
-  const [items, setItems] = useState<SettingItem[]>([]);
-  const [options, setOptions] = useState<SettingOption[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const [actionError, setActionError] = useState<string | null>(null);
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({}); // JSON text of unknown types
   const [jsonErrors, setJsonErrors] = useState<Record<string, string>>({});
@@ -67,26 +69,16 @@ const Settings = () => {
   const [saving, setSaving] = useState(false);
   const [previewing, setPreviewing] = useState<string | null>(null); // the template.version.* key shown (B95)
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [itemsResponse, optionsResponse] = await Promise.all([
-        pyservices.get<{ items: SettingItem[] }>("/onboarding/settings"),
-        pyservices.get<{ items: SettingOption[] }>("/onboarding/settings/options"),
-      ]);
-      setItems(itemsResponse.data.items);
-      setOptions(optionsResponse.data.items);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Loaded again on coming back to the tab only while nothing is unsaved: an edit is saved with the lockVersion it was
+  // made on, so a newer one taken in underneath would overwrite someone else's change without the "stale" warning.
+  const unsaved = Object.keys(edits).length > 0;
+  const itemsResult = useQuery({ ...settingsQuery(), refetchOnWindowFocus: !unsaved });
+  const optionsResult = useQuery(settingOptionsQuery());
+  const items = itemsResult.data ?? [];
+  const options = optionsResult.data ?? [];
+  const loadError = itemsResult.error ?? optionsResult.error;
+  const error = actionError ?? (loadError ? errorText(loadError) : null);
+  const loading = itemsResult.isPending || optionsResult.isPending;
 
   const byKey = new Map(items.map((item) => [item.key, item]));
   const optionByKey = new Map(options.map((option) => [option.key, option]));
@@ -124,9 +116,12 @@ const Settings = () => {
     });
     try {
       const { data } = await pyservices.patch<{ items: SettingItem[] }>("/onboarding/settings", { changes, reason });
-      setItems(data.items);
+      queryClient.setQueryData(settingsQuery().queryKey, data.items);
+      // Mailing settings change what the airports and the dashboard show.
+      queryClient.invalidateQueries({ queryKey: airportKeys.all });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
       discardAll();
-      setError(null);
+      setActionError(null);
       toast.success("Settings saved.");
     } catch (err) {
       const body = errorBody(err);
@@ -136,12 +131,12 @@ const Settings = () => {
           if (typeof detail.field === "string") messages[detail.field] = String(detail.message ?? "");
         }
         setKeyErrors(messages);
-        setError("Some values could not be saved. They are marked below.");
+        setActionError("Some values could not be saved. They are marked below.");
         return;
       }
       if (body?.code === "stale") {
-        setError("Someone else changed the settings meanwhile. They were reloaded; check your changes and save again.");
-        await load();
+        setActionError("Someone else changed the settings meanwhile. They were reloaded; check your changes and save again.");
+        await queryClient.invalidateQueries({ queryKey: settingsKeys.all });
         return;
       }
       throw err;
@@ -362,7 +357,7 @@ const Settings = () => {
       <div className="mb-4">
         <h1 className="text-xl font-semibold text-slate-800">Settings</h1>
       </div>
-      {error && <Alert type="error" showIcon message={error} className="!mb-4" closable onClose={() => setError(null)} />}
+      {error && <Alert type="error" showIcon message={error} className="!mb-4" closable onClose={() => setActionError(null)} />}
 
       <Spin spinning={loading}>
         <div className="grid gap-4">

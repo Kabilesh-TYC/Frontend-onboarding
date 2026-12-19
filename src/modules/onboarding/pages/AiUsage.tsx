@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Alert, Button, Card, DatePicker, Progress, Spin, Table, Tag, Tooltip } from "antd";
 import { Info } from "lucide-react";
 import dayjs from "dayjs";
-import pyservices from "../../../pyservices/client";
 import { useCan } from "../access";
 import { errorText, formatDateTime } from "../format";
 import { valueLabel } from "../meta";
-import type { AiCallItem, AiUsage as AiUsageSummary, Page } from "../types";
+import { aiCallsQuery, aiUsageQuery } from "../queries/ai";
+import type { AiCallItem, AiUsage as AiUsageSummary } from "../types";
 
 const PAGE_SIZE = 50;
 
@@ -85,47 +86,21 @@ const AiUsage = () => {
   const thisMonth = useMemo(currentMonth, []);
   const [month, setMonth] = useState(thisMonth);
 
-  const [usage, setUsage] = useState<AiUsageSummary | null>(null);
-  const [usageError, setUsageError] = useState<string | null>(null);
-
   const [statuses, setStatuses] = useState<string[]>([]);
   const [page, setPage] = useState(1);
-  const [calls, setCalls] = useState<Page<AiCallItem> | null>(null);
-  const [callsError, setCallsError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let live = true;
-    setUsage(null);
-    setUsageError(null);
-    pyservices
-      .get<AiUsageSummary>("/onboarding/ai/usage", { params: { month } })
-      .then(({ data }) => live && setUsage(data))
-      .catch((err) => live && setUsageError(errorText(err)));
-    return () => {
-      live = false;
-    };
-  }, [month]);
+  const usageResult = useQuery(aiUsageQuery(month));
+  const usage = usageResult.data ?? null;
+  const usageError = usageResult.error ? errorText(usageResult.error) : null;
 
-  useEffect(() => {
-    let live = true;
-    setLoading(true);
-    setCallsError(null);
-    const params: Record<string, string | number> = { month, page, limit: PAGE_SIZE };
-    if (statuses.length) params.status = statuses.join(",");
-    pyservices
-      .get<Page<AiCallItem>>("/onboarding/ai/calls", { params })
-      .then(({ data }) => live && setCalls(data))
-      .catch((err) => {
-        if (!live) return;
-        setCalls(null);
-        setCallsError(errorText(err));
-      })
-      .finally(() => live && setLoading(false));
-    return () => {
-      live = false;
-    };
-  }, [month, statuses, page]);
+  // The shown page of calls stays while the next one loads (a month, status or page change).
+  const callsResult = useQuery({
+    ...aiCallsQuery({ month, page, limit: PAGE_SIZE, status: statuses.length ? statuses.join(",") : undefined }),
+    placeholderData: keepPreviousData,
+  });
+  const calls = callsResult.data;
+  const callsError = callsResult.error ? errorText(callsResult.error) : null;
+  const loading = callsResult.isFetching;
 
   const chooseMonth = (value: string) => {
     setMonth(value);
