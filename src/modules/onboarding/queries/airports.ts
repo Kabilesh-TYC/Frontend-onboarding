@@ -1,0 +1,70 @@
+import { queryOptions } from "@tanstack/react-query";
+import { errorBody } from "../format";
+import type { Airport, AnswerSet, AnswerSetListItem, Cycle, CycleDetail, Recipient, Vendor } from "../types";
+import { getData } from "./fetch";
+
+/**
+ * Airports (PRD API §7) and what hangs off one airport. Every key of one airport starts with `airportKeys.detail(id)`,
+ * so refreshing that key refreshes all of them (its recipients, cycles, answers, vendors, cycle emails) after a change.
+ */
+export const airportKeys = {
+  all: ["airports"] as const,
+  detail: (id: string) => [...airportKeys.all, "detail", id] as const,
+  part: (id: string, part: string) => [...airportKeys.detail(id), part] as const,
+  cycle: (id: string, cycleId: string) => [...airportKeys.detail(id), "cycle", cycleId] as const,
+};
+
+const base = (id: string) => `/onboarding/airports/${id}`;
+
+export const airportQuery = (id: string) =>
+  queryOptions({
+    queryKey: airportKeys.detail(id),
+    queryFn: () => getData<Airport>(base(id)),
+  });
+
+export const airportRecipientsQuery = (id: string) =>
+  queryOptions({
+    queryKey: airportKeys.part(id, "recipients"),
+    queryFn: () => getData<{ items: Recipient[] }>(`${base(id)}/recipients`).then((data) => data.items),
+  });
+
+export const airportCyclesQuery = (id: string) =>
+  queryOptions({
+    queryKey: airportKeys.part(id, "cycles"),
+    queryFn: () => getData<{ items: Cycle[] }>(`${base(id)}/cycles`).then((data) => data.items),
+  });
+
+/** Newest first. */
+export const airportAnswerSetsQuery = (id: string) =>
+  queryOptions({
+    queryKey: airportKeys.part(id, "answer-sets"),
+    queryFn: () => getData<{ items: AnswerSetListItem[] }>(`${base(id)}/answer-sets`).then((data) => data.items),
+  });
+
+/**
+ * §11.7 the current answers, or null: a 404 `no_current_answers` means the set stopped being current since the airport
+ * was read. Only asked for when the airport has a current set.
+ */
+export const airportAnswersQuery = (id: string) =>
+  queryOptions({
+    queryKey: airportKeys.part(id, "answers"),
+    queryFn: () =>
+      getData<AnswerSet>(`${base(id)}/answers`).catch((err: unknown) => {
+        if (errorBody(err)?.code === "no_current_answers") return null;
+        throw err;
+      }),
+  });
+
+/** B107: the airport's third-party vendors. */
+export const airportVendorsQuery = (id: string) =>
+  queryOptions({
+    queryKey: airportKeys.part(id, "vendors"),
+    queryFn: () => getData<{ items: Vendor[] }>(`${base(id)}/vendors`).then((data) => data.items),
+  });
+
+/** §9.5 one cycle with its emails (oldest first), kept under its airport so the airport's refresh includes it. */
+export const cycleQuery = (airportId: string, cycleId: string) =>
+  queryOptions({
+    queryKey: airportKeys.cycle(airportId, cycleId),
+    queryFn: () => getData<CycleDetail>(`/onboarding/cycles/${cycleId}`),
+  });

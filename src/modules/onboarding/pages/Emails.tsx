@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Button, ConfigProvider, DatePicker, Select, Table } from "antd";
 import type { Dayjs } from "dayjs";
-import pyservices from "../../../pyservices/client";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useCan } from "../access";
 import { airportLabel, useAirportSearch } from "../airportSearch";
 import ExportButton from "../components/ExportButton";
@@ -12,8 +12,10 @@ import { useFillHeight } from "../fillHeight";
 import { errorText, formatDateTime } from "../format";
 import { EMAIL_KINDS, labelOf } from "../labels";
 import { useMeta } from "../meta";
+import { airportQuery } from "../queries/airports";
+import { emailListQuery } from "../queries/emails";
 import { LIFT, TABLE_HEAD, TABLE_THEME } from "../surface";
-import type { Airport, EmailListItem, Option, Page } from "../types";
+import type { EmailListItem, Option } from "../types";
 import ToggleSwitch from "../components/ToggleSwitch";
 
 const PAGE_SIZE = 50;
@@ -62,10 +64,7 @@ const Emails = () => {
   const { metaError } = useMeta();
   const [searchParams, setSearchParams] = useSearchParams();
   const urlAirportId = searchParams.get("airportId");
-  const [result, setResult] = useState<Page<EmailListItem> | null>(null);
   const [page, setPage] = useState(1);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
 
   const [view, setView] = useState<View>("all");
   const [kinds, setKinds] = useState<string[]>([]);
@@ -77,26 +76,15 @@ const Emails = () => {
   const airportSearch = useAirportSearch();
 
   // `?airportId=` (also when a link or the menu changes it while the page is open): the filter, labelled from
-  // GET /airports/{id}. The airport select writes the URL, so the two never differ.
+  // GET /airports/{id} once it arrives. The airport select writes the URL, so the two never differ.
   useEffect(() => {
     setPage(1);
-    if (!urlAirportId) {
-      setAirport(null);
-      return;
-    }
-    setAirport((current) => (current?.value === urlAirportId ? current : { value: urlAirportId, label: urlAirportId }));
-    let live = true;
-    pyservices
-      .get<Airport>(`/onboarding/airports/${urlAirportId}`)
-      .then(({ data }) =>
-        live &&
-        setAirport((current) => (current?.value === urlAirportId ? { value: urlAirportId, label: airportLabel(data) } : current))
-      )
-      .catch(() => undefined); // the list call shows the error (e.g. 404 for an unknown airport)
-    return () => {
-      live = false;
-    };
+    setAirport((current) =>
+      !urlAirportId ? null : current?.value === urlAirportId ? current : { value: urlAirportId, label: urlAirportId },
+    );
   }, [urlAirportId]);
+  // An unknown airport (404) needs no message here: the list call shows the error.
+  const { data: urlAirport } = useQuery({ ...airportQuery(urlAirportId ?? ""), enabled: Boolean(urlAirportId) });
 
   const airportId = airport?.value ?? null;
   const status = (VIEWS.find((item) => item.value === view)?.statuses ?? []).join(",");
@@ -116,23 +104,15 @@ const Emails = () => {
     return params;
   }, [status, kinds, triggeredBy, hasBounces, sentFrom, sentTo, airportId]);
 
-  useEffect(() => {
-    let live = true;
-    setLoading(true);
-    setError(null);
-    pyservices
-      .get<Page<EmailListItem>>("/onboarding/emails", { params: { ...filters, sort, page, limit: PAGE_SIZE } })
-      .then(({ data }) => live && setResult(data))
-      .catch((err) => {
-        if (!live) return;
-        setResult(null);
-        setError(errorText(err));
-      })
-      .finally(() => live && setLoading(false));
-    return () => {
-      live = false;
-    };
-  }, [filters, sort, page]);
+  // One cached list per filters, sort and page; the previous page stays on screen while the next one loads, and the
+  // list is fetched again every minute while open.
+  const list = useQuery({
+    ...emailListQuery({ ...filters, sort, page, limit: PAGE_SIZE }),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  });
+  const result = list.data;
+  const error = list.error ? errorText(list.error) : null;
 
   // Every filter change starts again at page 1.
   const filter =
@@ -149,8 +129,9 @@ const Emails = () => {
   };
 
   // The chosen airport stays selectable (with its label) after a new search.
-  const shownAirports = airport
-    ? [airport, ...airportSearch.options.filter((option) => option.value !== airport.value)]
+  const chosen = airport && urlAirport?.id === airport.value ? { value: airport.value, label: airportLabel(urlAirport) } : airport;
+  const shownAirports = chosen
+    ? [chosen, ...airportSearch.options.filter((option) => option.value !== chosen.value)]
     : airportSearch.options;
 
   const filtered = kinds.length > 0 || triggeredBy !== null || hasBounces || range !== null || airport !== null;
@@ -258,7 +239,7 @@ const Emails = () => {
         <ConfigProvider theme={TABLE_THEME}>
           <Table<EmailListItem>
             rowKey="id"
-            loading={loading}
+            loading={list.isFetching}
             dataSource={result?.items ?? []}
             // The rows scroll inside the card under a fixed header, the card ending at the bottom of the window.
             scroll={{ x: "max-content", y: tableHeight }}

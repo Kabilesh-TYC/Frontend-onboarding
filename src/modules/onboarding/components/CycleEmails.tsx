@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Tag } from "antd";
-import pyservices from "../../../pyservices/client";
+import { useQuery } from "@tanstack/react-query";
 import { emailBounceStatus } from "../bounce";
 import { errorText, formatDateTime, statusColor } from "../format";
 import EmailStatusTag from "./EmailStatusTag";
 import { optionLabel } from "../meta";
+import { cycleQuery } from "../queries/airports";
 import { CYCLE_COLUMN_WIDTHS } from "../surface";
-import type { CycleDetail, EmailListItem, Option } from "../types";
+import type { EmailListItem, Option } from "../types";
 
 interface CycleEmailsProps {
+  airportId: string;
   cycleId: string;
   emailKinds?: Option[];
   emailStatuses?: Option[];
@@ -32,26 +33,15 @@ const timeOf = (email: EmailListItem) => Date.parse(email.sentAt ?? email.create
 
 /**
  * PRD API §9.5 GET /cycles/{id}: the cycle's emails as a light indented list, newest first (the API sends them oldest
- * first; one not sent yet counts from when it was queued), each linking to the email page. Loaded once when mounted
- * (the airport page remounts it after its own changes).
+ * first; one not sent yet counts from when it was queued), each linking to the email page. A cached query under its
+ * airport (queries/airports.ts), so the airport page's refresh after a change includes it.
  */
-const CycleEmails = ({ cycleId, emailKinds, emailStatuses }: CycleEmailsProps) => {
-  const [emails, setEmails] = useState<EmailListItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+const CycleEmails = ({ airportId, cycleId, emailKinds, emailStatuses }: CycleEmailsProps) => {
+  const { data, error } = useQuery(cycleQuery(airportId, cycleId));
+  // Reversed first, so emails with the same time keep the API's order, newest first.
+  const emails = data ? [...data.emails].reverse().sort((a, b) => timeOf(b) - timeOf(a)) : null;
 
-  useEffect(() => {
-    let live = true;
-    pyservices
-      .get<CycleDetail>(`/onboarding/cycles/${cycleId}`)
-      // Reversed first, so emails with the same time keep the API's order, newest first.
-      .then(({ data }) => live && setEmails([...data.emails].reverse().sort((a, b) => timeOf(b) - timeOf(a))))
-      .catch((err) => live && setError(errorText(err)));
-    return () => {
-      live = false;
-    };
-  }, [cycleId]);
-
-  if (error) return <Alert type="error" showIcon message={error} className="!mx-3 !mb-3" />;
+  if (error) return <Alert type="error" showIcon message={errorText(error)} className="!mx-3 !mb-3" />;
   if (emails === null) return <div className="px-3 pb-3 text-sm text-slate-400">Loading emails…</div>;
   return (
     <ul className="mx-3 mb-3 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white text-sm">

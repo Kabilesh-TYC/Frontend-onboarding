@@ -3,6 +3,7 @@ import { brandRgba } from "../../../theme/brand";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { Alert, Spin } from "antd";
+import { useQuery, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { errorText } from "../format";
 
@@ -49,15 +50,15 @@ const ago = (value: string): string => {
   return days === 1 ? "yesterday" : `${days} days ago`;
 };
 
-interface PeekTileProps {
+interface PeekTileProps<T, K extends QueryKey> {
   label: string;
   value: number;
   hint: ReactNode;
   tone?: Tone;
   /** The list page: the button at the bottom. */
   to: string;
-  /** Reads the first items when the tile opens (each time). */
-  load: () => Promise<PeekRow[]>;
+  /** The first items: a list query whose `select` turns its page into rows; it runs only while the pop-up is open. */
+  query: UseQueryOptions<T, Error, PeekRow[], K>;
   story: PeekStory;
 }
 
@@ -67,35 +68,26 @@ interface PeekTileProps {
  * shows the number with one line about it, then the first items behind it, each opening its page. Esc, the backdrop and × close
  * it; with reduced motion it fades instead of growing.
  */
-const PeekTile = ({ label, value, hint, tone = "default", to, load, story }: PeekTileProps) => {
+const PeekTile = <T, K extends QueryKey>({ label, value, hint, tone = "default", to, query, story }: PeekTileProps<T, K>) => {
   const id = useId();
   const reduce = useReducedMotion();
   const [open, setOpen] = useState(false);
-  const [rows, setRows] = useState<PeekRow[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: rows, error: loadError } = useQuery({ ...query, enabled: open });
+  const error = loadError ? errorText(loadError) : null;
   const tileRef = useRef<HTMLButtonElement>(null);
   const colors = TONES[tone];
   const shared = (part: string) => (reduce ? undefined : `${id}-${part}`);
 
   useEffect(() => {
     if (!open) return undefined;
-    let live = true;
-    setRows(null);
-    setError(null);
-    load()
-      .then((items) => live && setRows(items))
-      .catch((err) => live && setError(errorText(err)));
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
     return () => {
-      live = false;
       document.body.style.overflow = overflow;
       window.removeEventListener("keydown", onKey);
     };
-    // `load` is a new function on every render of the dashboard; reading again is wanted only when it opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const close = () => {
@@ -186,7 +178,7 @@ const PeekTile = ({ label, value, hint, tone = "default", to, load, story }: Pee
                       {rows && rows.length > 0 ? (rows.length < value ? `The first ${rows.length}` : "Waiting now") : "Waiting now"}
                     </h3>
                     {error && <Alert type="error" showIcon message={error} />}
-                    {!error && rows === null && (
+                    {!error && !rows && (
                       <div className="flex justify-center py-10">
                         <Spin />
                       </div>

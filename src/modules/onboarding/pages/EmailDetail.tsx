@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Alert, Button, Card, Collapse, Spin, Table, Tag, Timeline } from "antd";
 import toast from "react-hot-toast";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import pyservices from "../../../pyservices/client";
 import { useCan } from "../access";
 import BackButton from "../components/BackButton";
@@ -15,6 +16,9 @@ import { bounceWords } from "../bounce";
 import { errorText, formatBytes, formatDateTime } from "../format";
 import { EMAIL_KINDS, labelOf } from "../labels";
 import { valueLabel } from "../meta";
+import { airportKeys } from "../queries/airports";
+import { dashboardKeys } from "../queries/dashboard";
+import { emailKeys, emailQuery } from "../queries/emails";
 import type { EmailAddress, EmailDetail as Email, UserRef } from "../types";
 
 type Pending = "requeue" | "mark-sent";
@@ -147,30 +151,12 @@ const steps = (email: Email): { at: string; color: string; text: ReactNode }[] =
 const EmailDetail = () => {
   const { id } = useParams<{ id: string }>();
   const can = useCan();
-  const [email, setEmail] = useState<Email | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [pending, setPending] = useState<Pending | null>(null);
 
   const base = `/onboarding/emails/${id}`;
-
-  const load = useCallback(async () => {
-    if (!id) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const { data } = await pyservices.get<Email>(`/onboarding/emails/${id}`);
-      setEmail(data);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const { data: email, error: loadError } = useQuery({ ...emailQuery(id ?? ""), enabled: Boolean(id) });
+  const error = loadError ? errorText(loadError) : null;
 
   const submit = async (reason: string) => {
     if (!email) return;
@@ -184,7 +170,12 @@ const EmailDetail = () => {
         toast.success("Marked as sent.");
       }
     } finally {
-      await load();
+      // Its status moves: this email, the lists, the dashboard's counts and its airport's mailing card.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: emailKeys.all }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+        queryClient.invalidateQueries({ queryKey: airportKeys.detail(email.airport.id) }),
+      ]);
     }
   };
 
@@ -197,7 +188,7 @@ const EmailDetail = () => {
       {!email && <BackButton to="/onboarding/emails" label="all emails" />}
       {error && <Alert type="error" showIcon message={error} className="!my-4" />}
       <Surface>
-        <Spin spinning={loading && !email}>
+        <Spin spinning={!email && !error}>
           {email && (
             <div className="mt-2 grid min-w-0 gap-4 [&>*]:min-w-0">
               <div className="flex flex-wrap items-start justify-between gap-3">

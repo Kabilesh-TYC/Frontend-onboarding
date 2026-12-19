@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Card, Dropdown, Input, Modal, Select, Space, Spin, Table, Tag, Tooltip, type MenuProps } from "antd";
 import toast from "react-hot-toast";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import pyservices from "../../../pyservices/client";
 import { useCan } from "../access";
 import Breadcrumbs from "../components/Breadcrumbs";
@@ -28,10 +29,19 @@ import {
   labelOf,
 } from "../labels";
 import { optionLabel, useMeta } from "../meta";
+import {
+  airportAnswerSetsQuery,
+  airportAnswersQuery,
+  airportCyclesQuery,
+  airportKeys,
+  airportQuery,
+  airportRecipientsQuery,
+  airportVendorsQuery,
+} from "../queries/airports";
+import { dashboardKeys } from "../queries/dashboard";
+import { emailKeys } from "../queries/emails";
 import type {
   Airport,
-  AnswerSet,
-  AnswerSetListItem,
   Cycle,
   CycleStartBody,
   CycleStarted,
@@ -40,7 +50,6 @@ import type {
   ReasonAndVersionBody,
   Recipient,
   RecipientCreated,
-  Vendor,
 } from "../types";
 
 type Action = "pause" | "resume" | "reminder";
@@ -156,20 +165,30 @@ const AirportDetail = () => {
   const [createdNote, setCreatedNote] = useState(
     () => (location.state as AirportCreatedState | null)?.created === true
   );
-  const [airport, setAirport] = useState<Airport | null>(null);
   const [currentSection, setCurrentSection] = useState<SectionKey>("overview");
   const [navFolded, setNavFolded] = useState(readNavFolded);
   // After a menu click the page scrolls smoothly; the clicked part stays chosen until that scroll has settled.
   const scrollLockUntil = useRef(0);
-  const [recipients, setRecipients] = useState<Recipient[]>([]);
-  const [cycles, setCycles] = useState<Cycle[]>([]);
-  const [answerSets, setAnswerSets] = useState<AnswerSetListItem[]>([]);
-  const [currentAnswers, setCurrentAnswers] = useState<AnswerSet | null>(null);
-  const [answersError, setAnswersError] = useState<string | null>(null);
-  const [vendors, setVendors] = useState<Vendor[]>([]); // B107
-  const [vendorsError, setVendorsError] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const airportId = id ?? "";
+  // The airport and its parts, each its own cached query (queries/airports.ts). The answers and the vendors have their
+  // own errors, so the rest of the page still shows when one of them fails.
+  const airportResult = useQuery({ ...airportQuery(airportId), enabled: Boolean(id) });
+  const recipientsResult = useQuery({ ...airportRecipientsQuery(airportId), enabled: Boolean(id) });
+  const cyclesResult = useQuery({ ...airportCyclesQuery(airportId), enabled: Boolean(id) });
+  const answerSetsResult = useQuery({ ...airportAnswerSetsQuery(airportId), enabled: Boolean(id) });
+  const airport = airportResult.data ?? null;
+  const answersResult = useQuery({ ...airportAnswersQuery(airportId), enabled: Boolean(airport?.currentAnswerSet) });
+  const vendorsResult = useQuery({ ...airportVendorsQuery(airportId), enabled: Boolean(id) }); // B107
+  const recipients = recipientsResult.data ?? [];
+  const cycles = cyclesResult.data ?? [];
+  const answerSets = answerSetsResult.data ?? [];
+  const currentAnswers = airport?.currentAnswerSet ? (answersResult.data ?? null) : null;
+  const answersError = airport?.currentAnswerSet && answersResult.error ? errorText(answersResult.error) : null;
+  const vendors = vendorsResult.data ?? [];
+  const vendorsError = vendorsResult.error ? errorText(vendorsResult.error) : null;
+  const firstError = airportResult.error ?? recipientsResult.error ?? cyclesResult.error ?? answerSetsResult.error;
+  const error = firstError ? errorText(firstError) : null;
 
   const [action, setAction] = useState<Action | null>(null);
   const [reason, setReason] = useState("");
@@ -189,67 +208,24 @@ const AirportDetail = () => {
   // The cycles whose emails are shown, and those opened at least once (their emails stay loaded while folded away).
   const [openCycles, setOpenCycles] = useState<Set<string>>(new Set());
   const [loadedCycles, setLoadedCycles] = useState<Set<string>>(new Set());
-  const [cyclesVersion, setCyclesVersion] = useState(0); // remounts the expanded cycles' emails after each load
   const [entering, setEntering] = useState(false); // B89: the main column shows the answers form
   // Modal.confirm (static) does not render under React 19; the hook's holder does.
   const [modal, modalHolder] = Modal.useModal();
 
-  // B107: its own request and error, so the rest of the page still shows; also reloaded alone after a save.
-  const loadVendors = useCallback(async () => {
-    if (!id) return;
-    try {
-      const { data } = await pyservices.get<{ items: Vendor[] }>(`/onboarding/airports/${id}/vendors`);
-      setVendors(data.items);
-      setVendorsError(null);
-    } catch (err) {
-      setVendorsError(errorText(err));
-    }
-  }, [id]);
-
-  const load = useCallback(async () => {
-    if (!id) return;
-    loadVendors();
-    setLoading(true);
-    setError(null);
-    try {
-      const base = `/onboarding/airports/${id}`;
-      const [airportResponse, recipientsResponse, cyclesResponse, setsResponse] = await Promise.all([
-        pyservices.get<Airport>(base),
-        pyservices.get<{ items: Recipient[] }>(`${base}/recipients`),
-        pyservices.get<{ items: Cycle[] }>(`${base}/cycles`),
-        pyservices.get<{ items: AnswerSetListItem[] }>(`${base}/answer-sets`),
-      ]);
-      setAirport(airportResponse.data);
-      setRecipients(recipientsResponse.data.items);
-      setCycles(cyclesResponse.data.items);
-      setAnswerSets(setsResponse.data.items);
-      setCyclesVersion((version) => version + 1);
-      // §11.7, only when the airport has a current set; its own error, so the rest of the page still shows.
-      setAnswersError(null);
-      if (airportResponse.data.currentAnswerSet) {
-        try {
-          const { data } = await pyservices.get<AnswerSet>(`${base}/answers`);
-          setCurrentAnswers(data);
-        } catch (err) {
-          setCurrentAnswers(null);
-          // 404 no_current_answers: the set stopped being current since the airport was read.
-          if (errorBody(err)?.code !== "no_current_answers") setAnswersError(errorText(err));
-        }
-      } else {
-        setCurrentAnswers(null);
-      }
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [id, loadVendors]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-
+  /**
+   * After a change: everything about this airport is fetched again (its parts and its cycles' emails), and the emails
+   * and the dashboard, whose lists and counts may have moved. Only what is on screen is fetched at once; the rest when
+   * it is next shown.
+   */
+  const refresh = useCallback(
+    () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: airportKeys.detail(airportId) }),
+        queryClient.invalidateQueries({ queryKey: emailKeys.all }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+      ]).then(() => undefined),
+    [queryClient, airportId],
+  );
 
   const openAction = (next: Action) => {
     setAction(next);
@@ -280,7 +256,7 @@ const AirportDetail = () => {
         toast.success("Reminder queued.");
       }
       setAction(null);
-      await load();
+      await refresh();
     } catch (err) {
       const code = errorBody(err)?.code;
       setActionError((action === "reminder" && code && REMINDER_ERRORS[code]) || errorText(err));
@@ -326,7 +302,7 @@ const AirportDetail = () => {
         toast.success(kind === "bounce" ? "Bounce cleared." : "Recipient deleted.");
       }
     } finally {
-      await load();
+      await refresh();
     }
   };
 
@@ -347,7 +323,7 @@ const AirportDetail = () => {
         );
       }
     } finally {
-      await load();
+      await refresh();
     }
   };
 
@@ -360,7 +336,7 @@ const AirportDetail = () => {
       await pyservices.post<Cycle>(`/onboarding/cycles/${cycle.id}/cancel`, body);
       toast.success("Cycle cancelled.");
     } finally {
-      await load();
+      await refresh();
     }
   };
 
@@ -436,7 +412,7 @@ const AirportDetail = () => {
     } catch (err) {
       toast.error(isStale(err) ? STALE_FORM_MESSAGE : errorText(err));
     } finally {
-      await load();
+      await refresh();
       setAutoMailing(null);
     }
   };
@@ -458,7 +434,7 @@ const AirportDetail = () => {
       if (!isStale(err)) throw err;
       toast.error(STALE_FORM_MESSAGE);
     } finally {
-      await load();
+      await refresh();
     }
   };
 
@@ -593,7 +569,7 @@ const AirportDetail = () => {
         answerSets={answerSets}
         meta={meta}
         canRestore={live && can("answers.edit")}
-        onRestored={load}
+        onRestored={refresh}
       />
       {error && <Alert type="error" showIcon message={error} className="!mb-4" />}
       {metaError && <Alert type="warning" showIcon message={metaError} className="!mb-4" />}
@@ -617,7 +593,7 @@ const AirportDetail = () => {
         />
       )}
       <Surface>
-        <Spin spinning={loading && !airport}>
+        <Spin spinning={!airport && !error}>
           {airport && mailing && (
             <div className={`space-y-4 ${CARD_TOP_EDGE}`}>
               <div
@@ -687,7 +663,7 @@ const AirportDetail = () => {
                       vendors={vendors}
                       error={vendorsError}
                       canEdit={canEditAirport}
-                      onSaved={loadVendors}
+                      onSaved={() => queryClient.invalidateQueries({ queryKey: airportKeys.part(airportId, "vendors") })}
                     />
                   </section>
 
@@ -850,7 +826,8 @@ const AirportDetail = () => {
                               <div className="min-h-0 overflow-hidden">
                                 {loadedCycles.has(row.id) && (
                                   <CycleEmails
-                                    key={`${row.id}-${cyclesVersion}`}
+                                    key={row.id}
+                                    airportId={airportId}
                                     cycleId={row.id}
                                     emailKinds={meta?.emailKinds}
                                     emailStatuses={meta?.emailStatuses}
@@ -969,10 +946,11 @@ const AirportDetail = () => {
           airport={airport}
           operatorTypes={meta.operatorTypes}
           onSaved={(saved) => {
-            setAirport(saved);
+            queryClient.setQueryData(airportKeys.detail(airportId), saved);
+            void refresh();
             toast.success("Airport saved.");
           }}
-          onStale={load}
+          onStale={refresh}
           onClose={() => setEditing(null)}
         />
       )}
@@ -1002,7 +980,7 @@ const AirportDetail = () => {
           onUpdated={() => {
             toast.success("Recipient saved.");
           }}
-          onDone={load}
+          onDone={refresh}
           onClose={() => setRecipientAction(null)}
         />
       )}

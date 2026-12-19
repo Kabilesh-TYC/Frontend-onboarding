@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Card, Progress, Spin, Table, Tag, Tooltip } from "antd";
-import pyservices from "../../../pyservices/client";
+import { useQuery } from "@tanstack/react-query";
 import { useCan } from "../access";
 import PeekTile, { type PeekRow, type PeekStory } from "../components/PeekTile";
 import { errorText, formatDateTime } from "../format";
 import { EMAIL_KINDS, labelOf } from "../labels";
 import { valueLabel } from "../meta";
-import type { AnswerSetListItem, BankNoticeItem, Dashboard, EmailListItem, Page, ReplyListItem } from "../types";
+import { answerSetListQuery } from "../queries/answerSets";
+import { bankNoticeListQuery } from "../queries/bankNotices";
+import { dashboardQuery } from "../queries/dashboard";
+import { emailListQuery } from "../queries/emails";
+import { replyListQuery } from "../queries/replies";
+import type { AnswerSetListItem, BankNoticeItem, EmailListItem, Page, ReplyListItem } from "../types";
 
 /** Plain names for the worker jobs (the API sends the job keys). */
 const JOB_LABELS: Record<string, string> = {
@@ -81,25 +86,24 @@ const STORIES: Record<"review" | "replies" | "notices" | "failed", PeekStory> = 
   },
 };
 
-const peekReview = async (): Promise<PeekRow[]> => {
-  const { data } = await pyservices.get<Page<AnswerSetListItem>>("/onboarding/answer-sets", {
-    params: { status: "needs_review", sort: "submittedAt", limit: PEEK_LIMIT },
-  });
-  return data.items.map((item) => ({
+const peekReview = answerSetListQuery({ status: "needs_review", sort: "submittedAt", limit: PEEK_LIMIT });
+const peekReplies = replyListQuery({ matchStatus: "unmatched,ambiguous", sort: "-receivedAt", limit: PEEK_LIMIT });
+const peekNotices = bankNoticeListQuery({ status: "awaiting_approval", limit: PEEK_LIMIT });
+const peekFailed = emailListQuery({ status: "failed", sort: "-createdAt", limit: PEEK_LIMIT });
+
+/** The first rows of each tile's list, as the pop-up shows them (each query's `select`). */
+const reviewRows = (page: Page<AnswerSetListItem>): PeekRow[] =>
+  page.items.map((item) => ({
     key: item.id,
     title: airportName(item.airport),
     meta: item.channel === "email_reply" ? "Sent by replying to our email" : item.channel === "hosted_form" ? "Sent through the web form" : valueLabel(item.channel),
     at: item.submittedAt,
     to: `/onboarding/answer-sets/${item.id}`,
   }));
-};
 
-const peekReplies = async (): Promise<PeekRow[]> => {
-  const { data } = await pyservices.get<Page<ReplyListItem>>("/onboarding/replies", {
-    params: { matchStatus: "unmatched,ambiguous", sort: "-receivedAt", limit: PEEK_LIMIT },
-  });
-  // B88: an unmatched Zoho form entry opens its panel on the Replies page.
-  return data.items.map((item) => ({
+// B88: an unmatched Zoho form entry opens its panel on the Replies page.
+const replyRows = (page: Page<ReplyListItem>): PeekRow[] =>
+  page.items.map((item) => ({
     key: item.id,
     title: item.source === "email" ? item.subject || "(no subject)" : "Zoho form submission",
     meta: !item.fromAddress
@@ -110,33 +114,24 @@ const peekReplies = async (): Promise<PeekRow[]> => {
     at: item.receivedAt,
     to: item.source === "email" ? `/onboarding/replies/${item.id}` : `/onboarding/replies?zoho=${item.id}`,
   }));
-};
 
-const peekNotices = async (): Promise<PeekRow[]> => {
-  const { data } = await pyservices.get<Page<BankNoticeItem>>("/onboarding/bank-notices", {
-    params: { status: "awaiting_approval", limit: PEEK_LIMIT },
-  });
-  return data.items.map((item) => ({
+const noticeRows = (page: Page<BankNoticeItem>): PeekRow[] =>
+  page.items.map((item) => ({
     key: item.id,
     title: airportName(item.airport),
     meta: item.subject,
     at: item.createdAt,
     to: `/onboarding/emails/${item.id}`,
   }));
-};
 
-const peekFailed = async (): Promise<PeekRow[]> => {
-  const { data } = await pyservices.get<Page<EmailListItem>>("/onboarding/emails", {
-    params: { status: "failed", sort: "-createdAt", limit: PEEK_LIMIT },
-  });
-  return data.items.map((item) => ({
+const failedRows = (page: Page<EmailListItem>): PeekRow[] =>
+  page.items.map((item) => ({
     key: item.id,
     title: airportName(item.airport),
     meta: `${labelOf(EMAIL_KINDS, item.kind).label}${item.sequenceInCycle ? ` ${item.sequenceInCycle}` : ""} · ${plural(item.attemptCount, "try", "tries")}`,
     at: item.failedAt,
     to: `/onboarding/emails/${item.id}`,
   }));
-};
 
 /** A label on the left, its value on the right. */
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -156,26 +151,9 @@ const OpenButton = ({ to, children }: { to: string; children: ReactNode }) => (
 /** PRD API §6.1 — GET /dashboard. */
 const OnboardingDashboard = () => {
   const can = useCan();
-  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const { data } = await pyservices.get<Dashboard>("/onboarding/dashboard");
-      setDashboard(data);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Fetched again every minute while open (dashboardQuery), when the tab gets focus, and by Refresh.
+  const { data: dashboard, error: loadError, isFetching, refetch } = useQuery(dashboardQuery());
+  const error = loadError ? errorText(loadError) : null;
 
   const mailing = dashboard?.mailing;
   const byStatus = dashboard?.airports.byAnswerStatus;
@@ -194,16 +172,16 @@ const OnboardingDashboard = () => {
         </div>
         <button
           type="button"
-          onClick={load}
-          disabled={loading}
+          onClick={() => refetch()}
+          disabled={isFetching}
           className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm transition hover:border-brand-400 hover:text-brand-700 disabled:cursor-wait disabled:opacity-60"
         >
-          {loading ? "Refreshing…" : "Refresh"}
+          {isFetching ? "Refreshing…" : "Refresh"}
         </button>
       </div>
 
       {error && <Alert type="error" showIcon message={error} className="!mb-4" />}
-      <Spin spinning={loading && !dashboard}>
+      <Spin spinning={!dashboard && !error}>
         {dashboard && mailing && byStatus && review && (
           <div className="space-y-4">
             {!mailing.enabled && (
@@ -222,7 +200,7 @@ const OnboardingDashboard = () => {
                 tone={review.needsReview > 0 ? "attention" : "default"}
                 hint={review.oldestSubmittedAt ? `Oldest from ${formatDateTime(review.oldestSubmittedAt)}` : "Nothing waiting"}
                 to="/onboarding/review"
-                load={peekReview}
+                query={{ ...peekReview, select: reviewRows }}
                 story={STORIES.review}
               />
               <PeekTile
@@ -231,7 +209,7 @@ const OnboardingDashboard = () => {
                 tone={dashboard.replies.unmatched > 0 ? "attention" : "default"}
                 hint="Not linked to an airport yet"
                 to="/onboarding/replies"
-                load={peekReplies}
+                query={{ ...peekReplies, select: replyRows }}
                 story={STORIES.replies}
               />
               <PeekTile
@@ -240,7 +218,7 @@ const OnboardingDashboard = () => {
                 tone={review.bankNoticesAwaitingApproval > 0 ? "attention" : "default"}
                 hint={`${plural(review.bankWarnings, "bank warning")} in answers`}
                 to="/onboarding/bank-notices"
-                load={peekNotices}
+                query={{ ...peekNotices, select: noticeRows }}
                 story={STORIES.notices}
               />
               <PeekTile
@@ -249,7 +227,7 @@ const OnboardingDashboard = () => {
                 tone={mailing.failedLast7Days > 0 ? "danger" : "default"}
                 hint={plural(mailing.bouncedRecipients, "bounced recipient")}
                 to="/onboarding/emails"
-                load={peekFailed}
+                query={{ ...peekFailed, select: failedRows }}
                 story={STORIES.failed}
               />
             </div>
