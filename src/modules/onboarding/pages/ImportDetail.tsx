@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Card, Radio, Select, Spin, Table, Tabs } from "antd";
 import toast from "react-hot-toast";
@@ -8,18 +8,15 @@ import ActionModal from "../components/ActionModal";
 import BackButton from "../components/BackButton";
 import StatusTag from "../components/StatusTag";
 import { useFillHeight } from "../fillHeight";
-import { errorBody, errorText, formatBytes, formatDateTime, formatPlain, isStale } from "../format";
+import { errorBody, errorText, formatBytes, formatDateTime, formatPlain, isStale, loadErrorText } from "../format";
 import type { StatusLabel } from "../labels";
 import { optionLabel, useMeta, valueLabel } from "../meta";
-import { airportKeys } from "../queries/airports";
-import { dashboardKeys } from "../queries/dashboard";
-import { historyKeys } from "../queries/history";
-import { importKeys, importQuery, importRowsQuery } from "../queries/imports";
+import { importQuery, importRowsQuery } from "../queries/imports";
 import { dispositionFilename, getRaw, saveBlob } from "../raw";
 import type { Import, ImportDiff, ImportRow } from "../types";
 import ToggleSwitch from "../components/ToggleSwitch";
+import { useRefreshAll } from "../queryClient";
 
-/** The largest `limit` of a list (PRD API §3); every row of a sheet is loaded so the table can sort them all. */
 /** Rows per page of the table; the pages are made here, over every loaded row. */
 const PAGE_SIZES = [20, 50, 100];
 /** Email-set diffs always follow the file (§19.2 step 6); not decidable (§19.3). */
@@ -144,31 +141,14 @@ const ImportDetail = () => {
   const [dataChanged, setDataChanged] = useState(false);
   const [applied, setApplied] = useState(false);
 
-  const queryClient = useQueryClient();
   const importResult = useQuery({ ...importQuery(id ?? ""), enabled: Boolean(id) });
-  // The table keeps the shown rows while another sheet or filter loads.
-  const rowsResult = useQuery({
-    ...importRowsQuery(id ?? "", sheet, actions),
-    enabled: Boolean(id),
-    placeholderData: keepPreviousData,
-  });
+  const rowsResult = useQuery({ ...importRowsQuery(id ?? "", sheet, actions), enabled: Boolean(id) });
   const item = importResult.data ?? null;
   const rows = rowsResult.data ?? null;
-  const loadError = importResult.error ?? rowsResult.error;
-  const error = loadError ? errorText(loadError) : null;
+  const error = loadErrorText(importResult.error, rowsResult.error);
   const loading = importResult.isFetching || rowsResult.isFetching;
 
-  /**
-   * After a decision, rebuild, apply or cancel: this import and its rows, the imports list; an apply also changes the
-   * airports, their history and the dashboard, which are marked to load again when next shown.
-   */
-  const refresh = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: importKeys.all }),
-      queryClient.invalidateQueries({ queryKey: airportKeys.all }),
-      queryClient.invalidateQueries({ queryKey: historyKeys.all }),
-      queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
-    ]);
+  const refresh = useRefreshAll();
 
   const base = `/onboarding/imports/${id}`;
   const previewReady = item?.status === "preview_ready";
@@ -202,10 +182,7 @@ const ImportDetail = () => {
   const decide = async (row: ImportRow, body: object) => {
     setActionError(null);
     try {
-      const { data } = await pyservices.patch<ImportRow>(`${base}/rows/${row.id}`, body);
-      queryClient.setQueryData(importRowsQuery(id ?? "", sheet, actions).queryKey, (current) =>
-        current?.map((other) => (other.id === data.id ? data : other)),
-      );
+      await pyservices.patch<ImportRow>(`${base}/rows/${row.id}`, body);
     } catch (err) {
       setActionError(errorText(err));
     }

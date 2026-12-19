@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 
 /** How long loaded data counts as fresh: within it, going back to a page shows the copy without asking the server. */
@@ -25,3 +25,13 @@ export const makeQueryClient = () =>
       mutations: { retry: false },
     },
   });
+
+/**
+ * After a save: everything loaded is marked out of date (TanStack's "invalidate after a mutation"). What is on screen
+ * loads again now; the rest when it is next shown. One rule for every save, so no page has to know which other pages
+ * the server changed (an answer confirmed also changes the airport, its history, the queue and the dashboard).
+ */
+export const useRefreshAll = () => {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries();
+};

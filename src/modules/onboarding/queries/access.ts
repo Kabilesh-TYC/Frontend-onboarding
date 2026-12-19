@@ -5,7 +5,7 @@ import { getData } from "./fetch";
 /**
  * Who is signed in (GET /me) and what they may do (GET /onboarding/my-permissions, §26). Both are fetched again when
  * the tab comes back into view, so a permission a superadmin changes reaches the menu and buttons without a reload.
- * The Access page's admins, superadmins and permissions are under the same key, so a change there refreshes all of it.
+ * The Access page's admins, superadmins and permissions are under the same key.
  */
 export const accessKeys = {
   all: ["access"] as const,

@@ -1,17 +1,16 @@
 import { useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Checkbox, Input, Modal, Select, Table, Tag } from "antd";
 import toast from "react-hot-toast";
 import pyservices from "../../../pyservices/client";
-import { errorBody, errorText, formatDateTime } from "../format";
+import { errorBody, errorText, formatDateTime, loadErrorText } from "../format";
 import { valueLabel } from "../meta";
 import { airportQuery } from "../queries/airports";
-import { answerSetKeys, followupsQuery } from "../queries/answerSets";
-import { dashboardKeys } from "../queries/dashboard";
-import { emailKeys } from "../queries/emails";
+import { followupsQuery } from "../queries/answerSets";
 import type { AnswerSet, EmailDetail, FollowupItem, FollowupProblem, Meta, MetaQuestion } from "../types";
 import ActionModal from "./ActionModal";
 import EmailPreview from "./EmailPreview";
+import { useRefreshAll } from "../queryClient";
 
 const NOTE_MAX = 500; // §11.10
 const DISCARD_REASON_MAX = 500; // §3.1
@@ -78,7 +77,6 @@ type Pending = { kind: "approve" | "discard"; item: FollowupItem; lockVersion: n
  * (§10.3) and where they go, and a draft is approved (queued) or discarded here (`answers.review`).
  */
 const FollowupsCard = ({ answerSet, meta, canReview }: { answerSet: AnswerSet; meta: Meta | null; canReview: boolean }) => {
-  const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [rows, setRows] = useState<Record<string, Row>>({});
@@ -100,15 +98,9 @@ const FollowupsCard = ({ answerSet, meta, canReview }: { answerSet: AnswerSet; m
   const followups = useQuery(followupsQuery(answerSet.id));
   const items = followups.data ?? [];
   const loading = followups.isFetching;
-  const error = actionError ?? (followups.error ? errorText(followups.error) : null);
+  const error = loadErrorText(followups.error);
 
-  /** After a draft, approve or discard: the follow-ups, the emails (a follow-up is one) and the dashboard. */
-  const refresh = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: answerSetKeys.followups(answerSet.id) }),
-      queryClient.invalidateQueries({ queryKey: emailKeys.all }),
-      queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
-    ]);
+  const refresh = useRefreshAll();
 
   const openForm = () => {
     const low = lowConfidence(answerSet, questions);
@@ -225,7 +217,10 @@ const FollowupsCard = ({ answerSet, meta, canReview }: { answerSet: AnswerSet; m
         Ask the airport about answers that were wrong, unclear or missing. The email names the questions, never the
         values, and is sent only after it is approved. Their answer arrives as new answers for review.
       </p>
-      {error && <Alert type="error" showIcon message={error} className="!mb-3" closable onClose={() => setActionError(null)} />}
+      {error && <Alert type="error" showIcon message={error} className="!mb-3" />}
+      {actionError && (
+        <Alert type="error" showIcon message={actionError} className="!mb-3" closable onClose={() => setActionError(null)} />
+      )}
       <Table<FollowupItem>
         rowKey="id"
         size="small"

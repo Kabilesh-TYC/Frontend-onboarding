@@ -23,7 +23,7 @@ interface MailingCardProps {
   /** Asks before switching automatic mailing on or off. */
   onAutoMailingChange: (checked: boolean) => void;
   /** Saves a new update mail interval (days, or null for the default from Settings) with the optional reason. */
-  onIntervalSave: (override: number | null, reason: string) => Promise<void>;
+  onIntervalSave: (override: number | null, reason: string, lockVersion: number) => Promise<void>;
   onAction: (action: "pause" | "resume" | "reminder") => void;
 }
 
@@ -187,7 +187,7 @@ const IntervalFact = ({
   mailing: AirportMailing;
   requestOpen: boolean;
   canEdit: boolean;
-  onSave: (override: number | null, reason: string) => Promise<void>;
+  onSave: (override: number | null, reason: string, lockVersion: number) => Promise<void>;
 }) => {
   const [editing, setEditing] = useState(false);
   const interval = mailing.effectiveIntervalDays;
@@ -234,9 +234,10 @@ const IntervalModal = ({
 }: {
   mailing: AirportMailing;
   requestOpen: boolean;
-  onSave: (override: number | null, reason: string) => Promise<void>;
+  onSave: (override: number | null, reason: string, lockVersion: number) => Promise<void>;
   onClose: () => void;
 }) => {
+  const [openedVersion] = useState(mailing.lockVersion); // saved against the mailing as it was when the popup opened
   const isCustom = mailing.intervalDaysOverride !== null;
   const interval = mailing.effectiveIntervalDays;
   const [mode, setMode] = useState<IntervalMode>(isCustom ? "days" : "default");
@@ -255,7 +256,7 @@ const IntervalModal = ({
       title="Next update mail"
       reason="optional"
       okDisabled={next === mailing.intervalDaysOverride || (mode !== "default" && !days)}
-      onSubmit={(reason) => onSave(next, reason)}
+      onSubmit={(reason) => onSave(next, reason, openedVersion)}
       onClose={onClose}
     >
       <div className="text-sm text-slate-600">When should this airport be asked to confirm its data again?</div>

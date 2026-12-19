@@ -4,12 +4,13 @@ import { Alert, Card, Progress, Spin, Table, Tag, Tooltip } from "antd";
 import { useQuery } from "@tanstack/react-query";
 import { useCan } from "../access";
 import PeekTile, { type PeekRow, type PeekStory } from "../components/PeekTile";
-import { errorText, formatDateTime } from "../format";
+import { formatDateTime, loadErrorText } from "../format";
 import { EMAIL_KINDS, labelOf } from "../labels";
 import { valueLabel } from "../meta";
 import { answerSetListQuery } from "../queries/answerSets";
 import { bankNoticeListQuery } from "../queries/bankNotices";
 import { dashboardQuery, notDeliveredQuery } from "../queries/dashboard";
+import { useRefreshAll } from "../queryClient";
 import { replyListQuery } from "../queries/replies";
 import type { AnswerSetListItem, BankNoticeItem, EmailListItem, Page, ReplyListItem } from "../types";
 
@@ -161,11 +162,13 @@ const OpenButton = ({ to, children }: { to: string; children: ReactNode }) => (
 /** PRD API §6.1 — GET /dashboard. */
 const OnboardingDashboard = () => {
   const can = useCan();
-  // Fetched again every minute while open (dashboardQuery), when the tab gets focus, and by Refresh.
-  const { data: dashboard, error: loadError, isFetching, refetch } = useQuery(dashboardQuery());
-  // Bounced emails of the last week, added to the failed ones the dashboard counts (the tile's number).
-  const { data: notDelivered } = useQuery(notDeliveredQuery());
-  const error = loadError ? errorText(loadError) : null;
+  // Fetched again every minute while open (dashboardQuery), when the tab gets focus, and by Refresh (everything on it).
+  const refresh = useRefreshAll();
+  const { data: dashboard, error: loadError, isFetching } = useQuery(dashboardQuery());
+  // Bounced emails of the last week, added to the failed ones the dashboard counts (the tile's number); without them
+  // the number would be too low, so their error shows too.
+  const { data: notDelivered, error: notDeliveredError } = useQuery(notDeliveredQuery());
+  const error = loadErrorText(loadError, notDeliveredError);
 
   const mailing = dashboard?.mailing;
   const notDeliveredCount = (mailing?.failedLast7Days ?? 0) + (notDelivered?.bounced.length ?? 0);
@@ -185,7 +188,7 @@ const OnboardingDashboard = () => {
         </div>
         <button
           type="button"
-          onClick={() => refetch()}
+          onClick={() => refresh()}
           disabled={isFetching}
           className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm transition hover:border-brand-400 hover:text-brand-700 disabled:cursor-wait disabled:opacity-60"
         >

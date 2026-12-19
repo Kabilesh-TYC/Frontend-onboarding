@@ -1,19 +1,14 @@
 import { useState } from "react";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Input, Modal, Spin, Table, Tag, Tooltip } from "antd";
 import toast from "react-hot-toast";
 import pyservices from "../../../pyservices/client";
-import { errorText, formatDateTime } from "../format";
-import {
-  accessKeys,
-  adminPermissionsQuery,
-  adminsQuery,
-  permissionCatalogQuery,
-  superadminsQuery,
-} from "../queries/access";
+import { errorText, formatDateTime, isStale, loadErrorText } from "../format";
+import { adminPermissionsQuery, adminsQuery, permissionCatalogQuery, superadminsQuery } from "../queries/access";
 import type { AdminItem, AdminPermissionItem, AdminPermissions, CatalogItem, SuperadminItem } from "../types";
 import ToggleSwitch from "../components/ToggleSwitch";
 import AddAdminModal from "../components/AddAdminModal";
+import { useRefreshAll } from "../queryClient";
 
 type SuperadminStatus = "waiting" | "confirmed" | "flagged" | "revoked";
 
@@ -88,7 +83,6 @@ const superadminRows = (admins: AdminItem[], superadmins: SuperadminItem[]): Sup
  * permissions by catalogue group. A permission set for the admin shows "Changed" and can go back to the default.
  */
 const Access = () => {
-  const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
 
   const [pending, setPending] = useState<Pending | null>(null);
@@ -114,12 +108,10 @@ const Access = () => {
     permissionResults.flatMap((result) => (result.data ? [[result.data.userId, result.data]] : [])),
   );
   const results = [adminsResult, superadminsResult, catalogResult, ...permissionResults];
-  const loadError = results.find((result) => result.error)?.error;
-  const error = loadError ? errorText(loadError) : null;
+  const error = loadErrorText(...results.map((result) => result.error));
   const loading = results.some((result) => result.isPending);
 
-  /** After a change here, or a new admin: everything on this page, and the signed-in user's own permissions. */
-  const refresh = () => queryClient.invalidateQueries({ queryKey: accessKeys.all });
+  const refresh = useRefreshAll();
 
   const open = (next: Pending) => {
     setPending(next);
@@ -155,6 +147,7 @@ const Access = () => {
       setPending(null);
       await refresh();
     } catch (err) {
+      if (isStale(err)) refresh(); // changed meanwhile: load the current version
       setPendingError(errorText(err));
     } finally {
       setSaving(false);

@@ -1,11 +1,11 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { errorBody } from "../format";
 import type { Airport, AirportListItem, AnswerSet, AnswerSetListItem, Cycle, CycleDetail, Page, Recipient, ReplyListItem, Vendor } from "../types";
 import { getData, type ListParams } from "./fetch";
 
 /**
  * Airports (PRD API §7) and what hangs off one airport. Every key of one airport starts with `airportKeys.detail(id)`,
- * so refreshing that key refreshes all of them (its recipients, cycles, answers, vendors, cycle emails) after a change.
+ * so the airport's parts (its recipients, cycles, answers, vendors, cycle emails) are grouped under it.
  * `airportKeys.lists()` covers the Airports page for every set of filters.
  */
 export const airportKeys = {
@@ -24,6 +24,7 @@ const base = (id: string) => `/onboarding/airports/${id}`;
 export const airportListQuery = (params: ListParams) =>
   queryOptions({
     queryKey: airportKeys.list(params),
+    placeholderData: keepPreviousData, // a list keeps the shown page while the next one loads
     queryFn: () => getData<Page<AirportListItem>>("/onboarding/airports", params),
   });
 
@@ -31,6 +32,7 @@ export const airportListQuery = (params: ListParams) =>
 export const airportSearchQuery = (q: string) =>
   queryOptions({
     queryKey: airportKeys.search(q),
+    placeholderData: keepPreviousData, // the last options stay while the next search loads
     queryFn: () => getData<Page<AirportListItem>>("/onboarding/airports", { q, limit: 20 }).then((data) => data.items),
   });
 
@@ -88,7 +90,7 @@ export const airportVendorsQuery = (id: string) =>
     queryFn: () => getData<{ items: Vendor[] }>(`${base(id)}/vendors`).then((data) => data.items),
   });
 
-/** §9.5 one cycle with its emails (oldest first), kept under its airport so the airport's refresh includes it. */
+/** §9.5 one cycle with its emails (oldest first), kept under its airport. */
 export const cycleQuery = (airportId: string, cycleId: string) =>
   queryOptions({
     queryKey: airportKeys.cycle(airportId, cycleId),

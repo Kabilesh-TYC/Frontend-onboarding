@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import type { AiCallItem, AiUsage, Page } from "../types";
 import { getData, type ListParams } from "./fetch";
 
@@ -18,5 +18,6 @@ export const aiUsageQuery = (month: string) =>
 export const aiCallsQuery = (params: ListParams) =>
   queryOptions({
     queryKey: aiKeys.calls(params),
+    placeholderData: keepPreviousData, // a list keeps the shown page while the next one loads
     queryFn: () => getData<Page<AiCallItem>>("/onboarding/ai/calls", params),
   });

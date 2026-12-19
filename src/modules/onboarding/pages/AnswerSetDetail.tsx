@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Alert, Button, Card, Checkbox, Input, Modal, Space, Spin, Tooltip } from "antd";
 import toast from "react-hot-toast";
@@ -14,13 +14,12 @@ import InfoRow from "../components/InfoRow";
 import AnswerSetSections from "../components/AnswerSetSections";
 import StatusTag from "../components/StatusTag";
 import { ANSWER_SET_SECTIONS, answerSetFlagLinks } from "../flagLinks";
-import { errorBody, errorText, formatDateTime } from "../format";
+import { errorBody, errorText, formatDateTime, isStale, loadErrorText } from "../format";
 import { ANSWER_SET_STATUSES, CHANNELS, labelOf, PARSE_METHODS } from "../labels";
 import { answerLabel, purposeLabel, useMeta } from "../meta";
-import { airportKeys } from "../queries/airports";
-import { answerSetKeys, answerSetQuery } from "../queries/answerSets";
-import { dashboardKeys } from "../queries/dashboard";
+import { answerSetQuery } from "../queries/answerSets";
 import type { BankAccountMasked, Comparison } from "../types";
+import { useRefreshAll } from "../queryClient";
 
 /** What the received answers are compared with (§4.5 `comparison.against`): said after that set's version. */
 const AGAINST_TEXT: Record<Comparison["against"], string> = {
@@ -45,10 +44,12 @@ const AnswerSetDetail = () => {
   const can = useCan();
   const location = useLocation();
   const { meta } = useMeta();
-  const queryClient = useQueryClient();
-  const { data: loaded, error: loadError, isPending } = useQuery({ ...answerSetQuery(id ?? ""), enabled: Boolean(id) });
-  const answerSet = loaded ?? null;
-  const error = loadError ? errorText(loadError) : null;
+  const {
+    data: answerSet = null,
+    error: loadError,
+    isPending,
+  } = useQuery({ ...answerSetQuery(id ?? ""), enabled: Boolean(id) });
+  const error = loadErrorText(loadError);
 
   const [ackReasons, setAckReasons] = useState<Record<string, string>>({});
   const [ackRequiredIds, setAckRequiredIds] = useState<string[]>([]);
@@ -63,18 +64,7 @@ const AnswerSetDetail = () => {
   const [rejectError, setRejectError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
 
-  // After a confirm, reject or correction: this set and the queue, its airport's page and the dashboard counts.
-  const airportId = answerSet?.airport.id;
-  const refresh = useCallback(
-    () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: answerSetKeys.all }),
-        airportId && queryClient.invalidateQueries({ queryKey: airportKeys.detail(airportId) }),
-        queryClient.invalidateQueries({ queryKey: airportKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
-      ]).then(() => undefined),
-    [queryClient, airportId],
-  );
+  const refresh = useRefreshAll();
 
   // The set these answers are compared with, for when and how it came in (the Summary's "Compared with"); without it
   // the row falls back to its plain wording.
@@ -119,6 +109,7 @@ const AnswerSetDetail = () => {
       if (body?.code === "mismatch_ack_required") {
         setAckRequiredIds((body.details ?? []).map((detail) => String(detail.bankAccountId)));
       }
+      if (isStale(err)) refresh(); // changed meanwhile: load the current version
       setConfirmError(errorText(err));
     } finally {
       setConfirming(false);
@@ -139,6 +130,7 @@ const AnswerSetDetail = () => {
       setReviewNote("");
       await refresh();
     } catch (err) {
+      if (isStale(err)) refresh(); // changed meanwhile: load the current version
       setRejectError(errorText(err));
     } finally {
       setRejecting(false);

@@ -89,6 +89,12 @@ export const errorBody = (error: unknown): ApiErrorBody | null => {
   return null;
 };
 
+/** The first of a page's load errors (a query's `error`, null when there is none) as one line, or null. */
+export const loadErrorText = (...errors: unknown[]): string | null => {
+  const error = errors.find(Boolean);
+  return error ? errorText(error) : null;
+};
+
 /** One line for a message: "<message> (<code>)" plus 422 field details. Bodies never carry secrets (§3.3). */
 export const errorText = (error: unknown): string => {
   const body = errorBody(error);

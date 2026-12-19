@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Card, Checkbox, Collapse, Select, Spin, Tooltip } from "antd";
 import toast from "react-hot-toast";
@@ -10,7 +10,7 @@ import BackButton from "../components/BackButton";
 import ActionModal from "../components/ActionModal";
 import InfoRow from "../components/InfoRow";
 import StatusTag from "../components/StatusTag";
-import { errorText, formatBytes, formatDateTime } from "../format";
+import { errorText, formatBytes, formatDateTime, loadErrorText } from "../format";
 import {
   ANSWER_SET_STATUSES,
   FORWARD_OUTCOMES,
@@ -21,13 +21,11 @@ import {
   REPLY_KINDS,
 } from "../labels";
 import { optionLabel, useMeta, valueLabel } from "../meta";
-import { airportKeys } from "../queries/airports";
-import { answerSetKeys } from "../queries/answerSets";
-import { dashboardKeys } from "../queries/dashboard";
 import { emailListQuery } from "../queries/emails";
-import { replyKeys, replyQuery } from "../queries/replies";
+import { replyQuery } from "../queries/replies";
 import { getRaw } from "../raw";
 import type { ReplyDetail as Reply } from "../types";
+import { useRefreshAll } from "../queryClient";
 
 type Pending = "assign" | "ignore" | "reprocess";
 type Choice = { value: string; label: string };
@@ -92,10 +90,8 @@ const ReplyDetail = () => {
   const navigate = useNavigate();
   const can = useCan();
   const { meta } = useMeta();
-  const queryClient = useQueryClient();
-  const { data: loaded, error: loadError, isPending } = useQuery({ ...replyQuery(id ?? ""), enabled: Boolean(id) });
-  const reply = loaded ?? null;
-  const error = loadError ? errorText(loadError) : null;
+  const { data: reply = null, error: loadError, isPending } = useQuery({ ...replyQuery(id ?? ""), enabled: Boolean(id) });
+  const error = loadErrorText(loadError);
   const [body, setBody] = useState<string | null>(null);
   const [bodyError, setBodyError] = useState<string | null>(null);
   const [bodyLoading, setBodyLoading] = useState(false);
@@ -110,6 +106,7 @@ const ReplyDetail = () => {
   const emailChoices = useQuery({
     ...emailListQuery({ airportId: airportId ?? "", kind: "request,reminder", limit: 20 }),
     enabled: Boolean(airportId),
+    placeholderData: undefined, // never the previous airport's emails
     select: (data): Choice[] =>
       data.items.map((email) => ({
         value: email.id,
@@ -119,16 +116,9 @@ const ReplyDetail = () => {
       })),
   });
   const emailOptions = airportId ? emailChoices.data ?? [] : [];
-  const lookupError = airportSearch.lookupError ?? (airportId && emailChoices.error ? errorText(emailChoices.error) : null);
+  const lookupError = airportSearch.lookupError ?? (airportId ? loadErrorText(emailChoices.error) : null);
 
-  /** After an action: this reply and the Replies list, the review queue, the airports and the dashboard. */
-  const refresh = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: replyKeys.all }),
-      queryClient.invalidateQueries({ queryKey: answerSetKeys.all }),
-      queryClient.invalidateQueries({ queryKey: airportKeys.all }),
-      queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
-    ]);
+  const refresh = useRefreshAll();
 
   const base = `/onboarding/replies/${id}`;
 

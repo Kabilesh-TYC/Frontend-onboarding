@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, AutoComplete, Button, ConfigProvider, Input, Select, Table, Tag, type ThemeConfig } from "antd";
 import { AccessContext, useCan } from "../access";
@@ -7,7 +7,7 @@ import { useFillHeight } from "../fillHeight";
 import { useAirportSearch } from "../airportSearch";
 import AirportCreateModal from "../components/AirportCreateModal";
 import PillNav from "../components/PillNav";
-import { errorText, formatDateTime } from "../format";
+import { formatDateTime, loadErrorText } from "../format";
 import { ANSWER_STATUSES, MAILING_STATES, answerStatusLabel, mailingStateLabel, sendKindLabel } from "../labels";
 import { useMeta } from "../meta";
 import { airportListQuery } from "../queries/airports";
@@ -115,16 +115,12 @@ const AirportsList = () => {
     updateParams({ q: null, answerStatus: null, mailingState: null, page: null });
   };
 
-  // The shown page stays while the next one loads (a filter, sort or page change).
   const {
     data: result,
     error: loadError,
     isFetching: loading,
-  } = useQuery({
-    ...airportListQuery({ ...filters, ...(sort ? { sort } : {}), page, limit: PAGE_SIZE }),
-    placeholderData: keepPreviousData,
-  });
-  const error = loadError ? errorText(loadError) : null;
+  } = useQuery(airportListQuery({ ...filters, ...(sort ? { sort } : {}), page, limit: PAGE_SIZE }));
+  const error = loadErrorText(loadError);
 
   const total = result?.total;
   // A page past the end (an old link, or rows deleted since) would show an empty table with no pager: go to page 1.

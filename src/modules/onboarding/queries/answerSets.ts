@@ -1,10 +1,9 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import type { AnswerSet, AnswerSetListItem, FollowupItem, Page } from "../types";
 import { getData, type ListParams } from "./fetch";
 
 /**
- * Answer sets (PRD API §11): the review queue and each set's page. `answerSetKeys.all` refreshes both, e.g. after a set
- * is confirmed or rejected.
+ * Answer sets (PRD API §11): the review queue and each set's page, with its follow-ups and comparisons under its key.
  */
 export const answerSetKeys = {
   all: ["answer-sets"] as const,
@@ -17,6 +16,7 @@ export const answerSetKeys = {
 export const answerSetListQuery = (params: ListParams) =>
   queryOptions({
     queryKey: answerSetKeys.list(params),
+    placeholderData: keepPreviousData, // a list keeps the shown page while the next one loads
     queryFn: () => getData<Page<AnswerSetListItem>>("/onboarding/answer-sets", params),
   });
 
@@ -32,6 +32,7 @@ export const answerSetVsPreviousQuery = (id: string) =>
   queryOptions({
     queryKey: answerSetKeys.vsPrevious(id),
     queryFn: () => getData<AnswerSet>(`/onboarding/answer-sets/${id}`, { compareTo: "previous" }),
+    staleTime: Infinity, // a confirmed version and the one before it never change
   });
 
 /** The follow-up emails drafted or sent for one answer set (§11.11). */

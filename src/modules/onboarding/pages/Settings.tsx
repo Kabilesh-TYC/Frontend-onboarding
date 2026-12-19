@@ -6,9 +6,7 @@ import pyservices from "../../../pyservices/client";
 import ActionModal from "../components/ActionModal";
 import PricesEditor, { type Prices } from "../components/PricesEditor";
 import TemplatePreviewModal, { TEMPLATE_VERSION_PREFIX } from "../components/TemplatePreviewModal";
-import { errorBody, errorText, formatDateTime } from "../format";
-import { airportKeys } from "../queries/airports";
-import { dashboardKeys } from "../queries/dashboard";
+import { errorBody, formatDateTime, loadErrorText } from "../format";
 import { settingOptionsQuery, settingsKeys, settingsQuery } from "../queries/settings";
 import {
   choiceLabel,
@@ -22,9 +20,15 @@ import {
 } from "../settingLabels";
 import type { SettingItem, SettingOption } from "../types";
 import ToggleSwitch from "../components/ToggleSwitch";
+import { useRefreshAll } from "../queryClient";
 
 /** A collected change: a new value (null included) or back to the default. */
-type Edit = { kind: "value"; value: unknown } | { kind: "reset" };
+/**
+ * An unsaved change, with the key's lockVersion from when it was first edited (null while the key is at its default):
+ * the save sends that one, so a newer version loaded meanwhile (another admin's save) answers 409 instead of being
+ * overwritten.
+ */
+type Edit = ({ kind: "value"; value: unknown } | { kind: "reset" }) & { lockVersion: number | null };
 
 /** Card titles of API groups that have keys the page has no label for yet. */
 const GROUP_TITLES: Record<string, string> = {
@@ -61,6 +65,7 @@ const isPrices = (value: unknown): value is Prices => typeof value === "object" 
  */
 const Settings = () => {
   const queryClient = useQueryClient();
+  const refresh = useRefreshAll();
   const [actionError, setActionError] = useState<string | null>(null);
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({}); // JSON text of unknown types
@@ -69,15 +74,11 @@ const Settings = () => {
   const [saving, setSaving] = useState(false);
   const [previewing, setPreviewing] = useState<string | null>(null); // the template.version.* key shown (B95)
 
-  // Loaded again on coming back to the tab only while nothing is unsaved: an edit is saved with the lockVersion it was
-  // made on, so a newer one taken in underneath would overwrite someone else's change without the "stale" warning.
-  const unsaved = Object.keys(edits).length > 0;
-  const itemsResult = useQuery({ ...settingsQuery(), refetchOnWindowFocus: !unsaved });
+  const itemsResult = useQuery(settingsQuery());
   const optionsResult = useQuery(settingOptionsQuery());
   const items = itemsResult.data ?? [];
   const options = optionsResult.data ?? [];
-  const loadError = itemsResult.error ?? optionsResult.error;
-  const error = actionError ?? (loadError ? errorText(loadError) : null);
+  const error = actionError ?? loadErrorText(itemsResult.error, optionsResult.error);
   const loading = itemsResult.isPending || optionsResult.isPending;
 
   const byKey = new Map(items.map((item) => [item.key, item]));
@@ -90,8 +91,17 @@ const Settings = () => {
     return next;
   };
 
+  /** The key's lockVersion now (null at its default), kept with its first edit. */
+  const versionOf = (key: string) => {
+    const item = byKey.get(key);
+    return item && !item.isDefault ? item.lockVersion : null;
+  };
+
   const setValue = (key: string, value: unknown) => {
-    setEdits((current) => ({ ...current, [key]: { kind: "value", value } }));
+    setEdits((current) => ({
+      ...current,
+      [key]: { kind: "value", value, lockVersion: current[key]?.lockVersion ?? versionOf(key) },
+    }));
     setKeyErrors((current) => without(current, key));
   };
 
@@ -109,17 +119,15 @@ const Settings = () => {
   };
 
   const save = async (reason: string) => {
-    const changes = Object.entries(edits).map(([key, edit]) => {
-      const item = byKey.get(key);
-      const lockVersion = item && !item.isDefault ? item.lockVersion : null;
-      return edit.kind === "reset" ? { key, reset: true, lockVersion } : { key, value: edit.value, lockVersion };
-    });
+    const changes = Object.entries(edits).map(([key, edit]) =>
+      edit.kind === "reset"
+        ? { key, reset: true, lockVersion: edit.lockVersion }
+        : { key, value: edit.value, lockVersion: edit.lockVersion },
+    );
     try {
       const { data } = await pyservices.patch<{ items: SettingItem[] }>("/onboarding/settings", { changes, reason });
       queryClient.setQueryData(settingsQuery().queryKey, data.items);
-      // Mailing settings change what the airports and the dashboard show.
-      queryClient.invalidateQueries({ queryKey: airportKeys.all });
-      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+      refresh(); // mailing settings change what the airports and the dashboard show
       discardAll();
       setActionError(null);
       toast.success("Settings saved.");
@@ -137,6 +145,16 @@ const Settings = () => {
       if (body?.code === "stale") {
         setActionError("Someone else changed the settings meanwhile. They were reloaded; check your changes and save again.");
         await queryClient.invalidateQueries({ queryKey: settingsKeys.all });
+        // The changes stay, now on the versions just loaded: saving again means saving over what is shown now.
+        const fresh = new Map((queryClient.getQueryData(settingsQuery().queryKey) ?? []).map((item) => [item.key, item]));
+        setEdits((current) =>
+          Object.fromEntries(
+            Object.entries(current).map(([key, edit]) => {
+              const item = fresh.get(key);
+              return [key, { ...edit, lockVersion: item && !item.isDefault ? item.lockVersion : null }];
+            }),
+          ),
+        );
         return;
       }
       throw err;
@@ -303,7 +321,12 @@ const Settings = () => {
           </Button>
         )}
         {item && !item.isDefault && !edit && (
-          <Button size="small" type="link" onClick={() => setEdits((current) => ({ ...current, [option.key]: { kind: "reset" } }))}>
+          <Button size="small" type="link" onClick={() =>
+                setEdits((current) => ({
+                  ...current,
+                  [option.key]: { kind: "reset", lockVersion: current[option.key]?.lockVersion ?? versionOf(option.key) },
+                }))
+              }>
             Reset to default
           </Button>
         )}

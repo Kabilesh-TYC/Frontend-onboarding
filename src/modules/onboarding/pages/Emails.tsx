@@ -2,14 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Button, ConfigProvider, DatePicker, Select, Table } from "antd";
 import type { Dayjs } from "dayjs";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useCan } from "../access";
 import { airportLabel, useAirportSearch } from "../airportSearch";
 import ExportButton from "../components/ExportButton";
 import PillNav from "../components/PillNav";
 import EmailStatusTag from "../components/EmailStatusTag";
 import { useFillHeight } from "../fillHeight";
-import { errorText, formatDateTime } from "../format";
+import { formatDateTime, loadErrorText } from "../format";
 import { EMAIL_KINDS, labelOf } from "../labels";
 import { useMeta } from "../meta";
 import { airportQuery } from "../queries/airports";
@@ -104,15 +104,13 @@ const Emails = () => {
     return params;
   }, [status, kinds, triggeredBy, hasBounces, sentFrom, sentTo, airportId]);
 
-  // One cached list per filters, sort and page; the previous page stays on screen while the next one loads, and the
-  // list is fetched again every minute while open.
+  // One cached list per filters, sort and page, fetched again every minute while open.
   const list = useQuery({
     ...emailListQuery({ ...filters, sort, page, limit: PAGE_SIZE }),
-    placeholderData: keepPreviousData,
     refetchInterval: 60_000,
   });
   const result = list.data;
-  const error = list.error ? errorText(list.error) : null;
+  const error = loadErrorText(list.error);
 
   // Every filter change starts again at page 1.
   const filter =

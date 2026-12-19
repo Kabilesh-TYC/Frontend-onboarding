@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { errorText } from "./format";
+import { loadErrorText } from "./format";
 import { metaQuery } from "./queries/meta";
 import type { BankAccountMasked, Meta, MetaQuestion, Option } from "./types";
 
 /** The fixed lists of GET /onboarding/meta (queries/meta.ts); `meta` is null until they arrive. */
 export const useMeta = (): { meta: Meta | null; metaError: string | null } => {
   const { data, error } = useQuery(metaQuery());
-  return { meta: data ?? null, metaError: error ? errorText(error) : null };
+  return { meta: data ?? null, metaError: loadErrorText(error) };
 };
 
 /** The label of a value in a meta option list, or the value itself. */

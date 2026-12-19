@@ -31,8 +31,6 @@ interface ChangeSetTableProps {
   hideAirport?: boolean;
 }
 
-/** One expanded change set: loading, its §15.3 detail, or the error of that call. */
-
 /** A record whose field changes are all `added`, shown as one line that expands to its fields. */
 interface CreatedRecord {
   id: string;
@@ -214,13 +212,6 @@ const FieldChanges = ({
   />
 );
 
-/**
- * A page of change sets (PRD API §4.8) for GET /history and GET /airports/{id}/timeline (§15.1, §15.2), newest first,
- * with the "Show creations and access" switch above it (B48). One line per change set (what happened, who, when); a
- * click expands it and loads GET /change-sets/{id} (§15.3) once, airport-scoped with `scopeAirportId`, showing its
- * field changes grouped by record (sensitive values stay masked); without a scope a large change set is not loaded.
- * The Airport column is left out on an airport's own page. Read only (B47): no restore and no reveal.
- */
 /** An expanded row: its field changes, loaded when it is first opened (changeSetQuery). */
 const ChangeSetDetails = ({
   row,
@@ -244,6 +235,13 @@ const ChangeSetDetails = ({
   );
 };
 
+/**
+ * A page of change sets (PRD API §4.8) for GET /history and GET /airports/{id}/timeline (§15.1, §15.2), newest first,
+ * with the "Show creations and access" switch above it (B48). One line per change set (what happened, who, when); a
+ * click expands it and loads GET /change-sets/{id} (§15.3) once, airport-scoped with `scopeAirportId`, showing its
+ * field changes grouped by record (sensitive values stay masked); without a scope a large change set is not loaded.
+ * The Airport column is left out on an airport's own page. Read only (B47): no restore and no reveal.
+ */
 const ChangeSetTable = ({
   result,
   loading,

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Alert, Button, Card, Collapse, Spin, Table, Tag, Timeline } from "antd";
 import toast from "react-hot-toast";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import pyservices from "../../../pyservices/client";
 import { useCan } from "../access";
 import BackButton from "../components/BackButton";
@@ -13,13 +13,12 @@ import BounceReason from "../components/BounceReason";
 import EmailStatusTag from "../components/EmailStatusTag";
 import Surface from "../components/Surface";
 import { bounceWords } from "../bounce";
-import { errorText, formatBytes, formatDateTime } from "../format";
+import { formatBytes, formatDateTime, loadErrorText } from "../format";
 import { EMAIL_KINDS, labelOf } from "../labels";
 import { valueLabel } from "../meta";
-import { airportKeys } from "../queries/airports";
-import { dashboardKeys } from "../queries/dashboard";
-import { emailKeys, emailQuery } from "../queries/emails";
+import { emailQuery } from "../queries/emails";
 import type { EmailAddress, EmailDetail as Email, UserRef } from "../types";
+import { useRefreshAll } from "../queryClient";
 
 type Pending = "requeue" | "mark-sent";
 
@@ -151,12 +150,12 @@ const steps = (email: Email): { at: string; color: string; text: ReactNode }[] =
 const EmailDetail = () => {
   const { id } = useParams<{ id: string }>();
   const can = useCan();
-  const queryClient = useQueryClient();
+  const refresh = useRefreshAll();
   const [pending, setPending] = useState<Pending | null>(null);
 
   const base = `/onboarding/emails/${id}`;
   const { data: email, error: loadError } = useQuery({ ...emailQuery(id ?? ""), enabled: Boolean(id) });
-  const error = loadError ? errorText(loadError) : null;
+  const error = loadErrorText(loadError);
 
   const submit = async (reason: string) => {
     if (!email) return;
@@ -170,12 +169,7 @@ const EmailDetail = () => {
         toast.success("Marked as sent.");
       }
     } finally {
-      // Its status moves: this email, the lists, the dashboard's counts and its airport's mailing card.
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: emailKeys.all }),
-        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
-        queryClient.invalidateQueries({ queryKey: airportKeys.detail(email.airport.id) }),
-      ]);
+      await refresh();
     }
   };
 

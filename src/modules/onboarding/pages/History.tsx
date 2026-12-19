@@ -1,5 +1,5 @@
 import { useContext, useMemo, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, DatePicker, Select } from "antd";
 import type { Dayjs } from "dayjs";
 import { AccessContext, useCan } from "../access";
@@ -7,7 +7,7 @@ import { useAirportSearch } from "../airportSearch";
 import ChangeSetTable, { CHANGE_ACTIONS } from "../components/ChangeSetTable";
 import ExportButton from "../components/ExportButton";
 import PillNav from "../components/PillNav";
-import { errorText } from "../format";
+import { loadErrorText } from "../format";
 import { SOURCE_HEADLINES } from "../historyLabels";
 import { useMeta } from "../meta";
 import { historyListQuery } from "../queries/history";
@@ -73,13 +73,12 @@ const History = () => {
     return params;
   }, [source, actorType, occurredFrom, occurredTo, airportId, core, showAll]);
 
-  // The shown page stays while the next one loads (a filter or page change).
   const {
     data: result,
     error: loadError,
     isFetching: loading,
-  } = useQuery({ ...historyListQuery({ ...filters, page, limit: PAGE_SIZE }), placeholderData: keepPreviousData });
-  const error = loadError ? errorText(loadError) : null;
+  } = useQuery(historyListQuery({ ...filters, page, limit: PAGE_SIZE }));
+  const error = loadErrorText(loadError);
 
   // Every filter change starts again at page 1.
   const filter =

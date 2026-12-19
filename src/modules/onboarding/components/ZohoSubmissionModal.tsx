@@ -6,7 +6,8 @@ import toast from "react-hot-toast";
 import pyservices from "../../../pyservices/client";
 import { useCan } from "../access";
 import { useAirportSearch } from "../airportSearch";
-import { errorText, formatDateTime } from "../format";
+import { errorBody, formatDateTime, isStale, loadErrorText } from "../format";
+import { useRefreshAll } from "../queryClient";
 import { ZOHO_ERRORS, ZOHO_STATUSES } from "../labels";
 import { questionTitle, useMeta, valueLabel } from "../meta";
 import { zohoSubmissionQuery } from "../queries/replies";
@@ -31,8 +32,9 @@ const ZohoSubmissionModal = ({ id, onClose, onMatched }: { id: string; onClose: 
   const can = useCan();
   const { meta } = useMeta();
   const airportSearch = useAirportSearch();
+  const refresh = useRefreshAll();
   const { data: item, error: loadError } = useQuery(zohoSubmissionQuery(id));
-  const error = loadError ? errorText(loadError) : null;
+  const error = loadErrorText(loadError);
   const [matching, setMatching] = useState(false);
   const [airportId, setAirportId] = useState<string | null>(null);
 
@@ -40,11 +42,18 @@ const ZohoSubmissionModal = ({ id, onClose, onMatched }: { id: string; onClose: 
 
   const match = async (reason: string) => {
     if (!item || !airportId) return;
-    const { data } = await pyservices.post<ZohoSubmission>(`/onboarding/zoho-submissions/${item.id}/assign`, {
-      airportId,
-      reason,
-      lockVersion: item.lockVersion,
-    });
+    let data: ZohoSubmission;
+    try {
+      ({ data } = await pyservices.post<ZohoSubmission>(`/onboarding/zoho-submissions/${item.id}/assign`, {
+        airportId,
+        reason,
+        lockVersion: item.lockVersion,
+      }));
+    } catch (err) {
+      // Changed meanwhile: load it again, so the entry shown (and opened again) is the current one.
+      if (isStale(err) || errorBody(err)?.code === "wrong_state") refresh();
+      throw err; // shown in the modal
+    }
     toast.success(data.status === "answer_set_created" ? "Matched. Its answers are waiting for review." : "Matched.");
     onMatched();
   };

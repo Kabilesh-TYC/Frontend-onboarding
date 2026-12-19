@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { Alert, Button, Select, Table } from "antd";
 import FlagTags from "../components/FlagTags";
@@ -8,7 +8,7 @@ import { useCan } from "../access";
 import PillNav from "../components/PillNav";
 import StatusTag from "../components/StatusTag";
 import { useFillHeight } from "../fillHeight";
-import { errorText, formatDateTime } from "../format";
+import { formatDateTime, loadErrorText } from "../format";
 import { ANSWER_SET_STATUSES, CHANNELS, labelOf, PARSE_METHODS } from "../labels";
 import { answerSetListQuery } from "../queries/answerSets";
 import type { AnswerSetListItem } from "../types";
@@ -69,19 +69,19 @@ const ReviewQueue = () => {
     return next;
   }, [view, flagFilters, page]);
 
-  // The shown page stays while the next one loads (a view, flag or page change).
   const {
     data: result,
     error: loadError,
     isFetching: loading,
     refetch,
-  } = useQuery({ ...answerSetListQuery(params), placeholderData: keepPreviousData });
-  const error = loadError ? errorText(loadError) : null;
+  } = useQuery(answerSetListQuery(params));
+  const error = loadErrorText(loadError);
 
   // While the flag list is open: how many sets of this view have each flag (each flag on its own, one row asked for).
   const flagCountResults = useQueries({
     queries: FLAG_FILTERS.map(({ key }) => ({
       ...answerSetListQuery({ status: view, [key]: "true", page: 1, limit: 1 }),
+      placeholderData: undefined, // a count is never shown from the previous view
       enabled: flagMenuOpen,
     })),
   });

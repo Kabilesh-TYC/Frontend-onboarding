@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { Alert, Button, Checkbox, Drawer, Empty, Spin } from "antd";
 import toast from "react-hot-toast";
 import pyservices from "../../../pyservices/client";
-import { errorText, formatContact, formatDateTime } from "../format";
+import { formatContact, formatDateTime, loadErrorText } from "../format";
 import { optionLabel } from "../meta";
 import { airportAnswersQuery } from "../queries/airports";
 import { answerSetVsPreviousQuery } from "../queries/answerSets";
@@ -198,13 +198,21 @@ export default function ContactHistory({ open, onClose, airportId, answerSets, m
     queries: confirmed.map((set) => ({ ...answerSetVsPreviousQuery(set.id), enabled: open })),
   });
   const current = currentResult.data ?? null;
-  const loadError = [currentResult, ...versionResults].find((result) => result.error)?.error;
-  const error = loadError ? errorText(loadError) : null;
+  const error = loadErrorText(currentResult.error, ...versionResults.map((result) => result.error));
   const loadedSets = versionResults.map((result) => result.data);
   const versions: Version[] | null =
     currentResult.isSuccess && loadedSets.every((data): data is AnswerSet => data !== undefined)
       ? loadedSets.map((data, index) => versionOf(confirmed[index], data))
       : null;
+
+  // Another current version loaded (another admin's save): the ticks were made against the old one, so they go.
+  const currentId = current?.id ?? null;
+  const [picksFor, setPicksFor] = useState(currentId);
+  if (picksFor !== currentId) {
+    setPicksFor(currentId);
+    setPicks(new Map());
+    setKeeping(null);
+  }
 
   /** Closing drops the ticked contacts, so the drawer opens afresh. */
   const close = () => {

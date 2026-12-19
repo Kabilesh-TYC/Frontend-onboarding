@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import type { Dashboard, EmailListItem, Page } from "../types";
 import { getData } from "./fetch";
 
-/** The dashboard's numbers (PRD API §6.1). Every save that changes a count refreshes it with `dashboardKeys.all`. */
+/** The dashboard's numbers (PRD API §6.1). */
 export const dashboardKeys = {
   all: ["dashboard"] as const,
 };

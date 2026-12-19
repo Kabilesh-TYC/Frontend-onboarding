@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { errorText } from "./format";
+import { useQuery } from "@tanstack/react-query";
+import { loadErrorText } from "./format";
 import { airportSearchQuery } from "./queries/airports";
 import type { Option } from "./types";
 
@@ -31,11 +31,7 @@ export const useAirportSearch = (): {
     return () => window.clearTimeout(timer);
   }, [typed]);
 
-  const { data, error } = useQuery({
-    ...airportSearchQuery(q),
-    enabled: q !== "",
-    placeholderData: keepPreviousData, // the last options stay while the next search loads
-  });
+  const { data, error } = useQuery({ ...airportSearchQuery(q), enabled: q !== "" });
   const options = q ? (data ?? []).map((airport) => ({ value: airport.id, label: airportLabel(airport) })) : [];
 
   const clear = () => {
@@ -43,5 +39,5 @@ export const useAirportSearch = (): {
     setQ("");
   };
 
-  return { options, lookupError: q && error ? errorText(error) : null, search: setTyped, clear };
+  return { options, lookupError: q ? loadErrorText(error) : null, search: setTyped, clear };
 };

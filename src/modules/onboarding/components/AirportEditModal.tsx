@@ -91,7 +91,10 @@ const SwitchRow = ({
  * reason. `icaoCode` is never sent; `iataCode` only while the stored value is null. Grouped as Airport, Operator and
  * Status; each on/off setting is a row that says what it means.
  */
-const AirportEditModal = ({ airport, operatorTypes, onSaved, onStale, onClose }: AirportEditModalProps) => {
+const AirportEditModal = ({ airport: shown, operatorTypes, onSaved, onStale, onClose }: AirportEditModalProps) => {
+  // The airport as it was when the form opened: the changes and the lockVersion are against it, so a newer version
+  // loaded meanwhile (another admin's save) answers 409 instead of being overwritten.
+  const [airport] = useState(shown);
   const [name, setName] = useState(airport.name);
   const [operatorName, setOperatorName] = useState(airport.operatorName);
   const [operatorType, setOperatorType] = useState(airport.operatorType);

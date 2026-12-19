@@ -71,10 +71,16 @@ const asSent = (contact: Contact) => toBody(toInput(contact));
  * Sends a correction and reloads the set; on a stale set it reloads too (the modal shows STALE). Other errors stay in
  * the modal, with what was typed.
  */
-const patch = async (answerSet: AnswerSet, body: Record<string, unknown>, reason: string, onSaved: () => Promise<void> | void) => {
+const patch = async (
+  answerSet: AnswerSet,
+  body: Record<string, unknown>,
+  reason: string,
+  onSaved: () => Promise<void> | void,
+  lockVersion = answerSet.lockVersion,
+) => {
   try {
     await pyservices.patch(`/onboarding/answer-sets/${answerSet.id}`, {
-      lockVersion: answerSet.lockVersion,
+      lockVersion,
       ...body,
       ...(reason ? { reason } : {}),
     });
@@ -206,9 +212,10 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
   // Ticks per touched contact type (contact ids); an untouched type has the received ones ticked.
   const [ticks, setTicks] = useState<Record<string, Set<string>>>({});
   const [savingSelection, setSavingSelection] = useState(false);
-  const [editingContacts, setEditingContacts] = useState<{ category: string; rows: ContactInput[] } | null>(null);
+  // The edit forms keep the set's lockVersion from when they opened, so another save meanwhile answers 409.
+  const [editingContacts, setEditingContacts] = useState<{ category: string; rows: ContactInput[]; lockVersion: number } | null>(null);
   const [keepingAnswer, setKeepingAnswer] = useState<AnswerRowData | null>(null);
-  const [editingAnswer, setEditingAnswer] = useState<{ row: AnswerRowData; value: AnswerValue } | null>(null);
+  const [editingAnswer, setEditingAnswer] = useState<{ row: AnswerRowData; value: AnswerValue; lockVersion: number } | null>(null);
   // Per row (its key), what it held before each correction on this visit, the last one at the end.
   const [undo, setUndo] = useState<Record<string, Record<string, unknown>[]>>({});
   const [undoing, setUndoing] = useState<string | null>(null);
@@ -275,13 +282,13 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
       return next;
     });
 
-  const saveAnswer = async (questionKey: string, value: AnswerValue, reason: string) => {
+  const saveAnswer = async (questionKey: string, value: AnswerValue, reason: string, lockVersion?: number) => {
     const before = answerSet.answers.find((answer) => answer.questionKey === questionKey)?.value ?? null;
-    await patch(answerSet, { answers: [{ questionKey, value }] }, reason, onSaved);
+    await patch(answerSet, { answers: [{ questionKey, value }] }, reason, onSaved, lockVersion);
     remember({ [`answer-${questionKey}`]: { answers: [{ questionKey, value: before }] } });
     toast.success("Answer corrected.");
   };
-  const saveContacts = async (contacts: Record<string, unknown[]>, reason: string) => {
+  const saveContacts = async (contacts: Record<string, unknown[]>, reason: string, lockVersion?: number) => {
     const before = Object.fromEntries(
       Object.keys(contacts).map((category) => [
         `contacts-${category}`,
@@ -292,7 +299,7 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
         },
       ]),
     );
-    await patch(answerSet, { contacts }, reason, onSaved);
+    await patch(answerSet, { contacts }, reason, onSaved, lockVersion);
     remember(before);
     toast.success("Contacts corrected.");
     setTicks({});
@@ -410,7 +417,7 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
           size="small"
           type="text"
           icon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
-          onClick={() => setEditingAnswer({ row, value: row.value })}
+          onClick={() => setEditingAnswer({ row, value: row.value, lockVersion: answerSet.lockVersion })}
         >
           Edit
         </Button>
@@ -423,7 +430,11 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
           type="text"
           icon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
           onClick={() =>
-            setEditingContacts({ category: row.category, rows: row.received.length ? row.received.map(toInput) : [toInput({})] })
+            setEditingContacts({
+              category: row.category,
+              rows: row.received.length ? row.received.map(toInput) : [toInput({})],
+              lockVersion: answerSet.lockVersion,
+            })
           }
         >
           Edit
@@ -528,7 +539,14 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
           title={`Edit: ${answerLabel(meta, editingAnswer.row.questionKey).label}`}
           reason="optional"
           errorMessages={STALE}
-          onSubmit={(reason) => saveAnswer(editingAnswer.row.questionKey, editingAnswer.value === "" ? null : editingAnswer.value, reason)}
+          onSubmit={(reason) =>
+            saveAnswer(
+              editingAnswer.row.questionKey,
+              editingAnswer.value === "" ? null : editingAnswer.value,
+              reason,
+              editingAnswer.lockVersion,
+            )
+          }
           onClose={() => setEditingAnswer(null)}
         >
           {editingAnswer.row.text ? (
@@ -598,7 +616,11 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
           width={editFields.length > 2 ? 900 : 640}
           errorMessages={STALE}
           onSubmit={(reason) =>
-            saveContacts({ [editingContacts.category]: editingContacts.rows.filter((row) => !isEmpty(row)).map(toBody) }, reason)
+            saveContacts(
+              { [editingContacts.category]: editingContacts.rows.filter((row) => !isEmpty(row)).map(toBody) },
+              reason,
+              editingContacts.lockVersion,
+            )
           }
           onClose={() => setEditingContacts(null)}
         >

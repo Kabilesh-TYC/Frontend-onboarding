@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Card, Dropdown, Input, Modal, Select, Space, Spin, Table, Tag, Tooltip, type MenuProps } from "antd";
 import toast from "react-hot-toast";
@@ -22,7 +22,7 @@ import VendorsCard from "../components/VendorsCard";
 import StatusTag from "../components/StatusTag";
 import Surface from "../components/Surface";
 import { CARD_TOP_EDGE, CYCLE_COLUMN_WIDTHS } from "../surface";
-import { errorBody, errorText, formatDateTime, isStale, STALE_FORM_MESSAGE } from "../format";
+import { errorBody, errorText, formatDateTime, isStale, STALE_FORM_MESSAGE, loadErrorText } from "../format";
 import {
   CYCLE_PURPOSES,
   CYCLE_STATUSES,
@@ -38,9 +38,6 @@ import {
   airportRecipientsQuery,
   airportVendorsQuery,
 } from "../queries/airports";
-import { answerSetKeys } from "../queries/answerSets";
-import { dashboardKeys } from "../queries/dashboard";
-import { emailKeys } from "../queries/emails";
 import type {
   Airport,
   Cycle,
@@ -52,6 +49,7 @@ import type {
   Recipient,
   RecipientCreated,
 } from "../types";
+import { useRefreshAll } from "../queryClient";
 
 type Action = "pause" | "resume" | "reminder";
 
@@ -185,11 +183,10 @@ const AirportDetail = () => {
   const cycles = cyclesResult.data ?? [];
   const answerSets = answerSetsResult.data ?? [];
   const currentAnswers = airport?.currentAnswerSet ? (answersResult.data ?? null) : null;
-  const answersError = airport?.currentAnswerSet && answersResult.error ? errorText(answersResult.error) : null;
+  const answersError = airport?.currentAnswerSet ? loadErrorText(answersResult.error) : null;
   const vendors = vendorsResult.data ?? [];
-  const vendorsError = vendorsResult.error ? errorText(vendorsResult.error) : null;
-  const firstError = airportResult.error ?? recipientsResult.error ?? cyclesResult.error ?? answerSetsResult.error;
-  const error = firstError ? errorText(firstError) : null;
+  const vendorsError = loadErrorText(vendorsResult.error);
+  const error = loadErrorText(airportResult.error, recipientsResult.error, cyclesResult.error, answerSetsResult.error);
 
   const [action, setAction] = useState<Action | null>(null);
   const [reason, setReason] = useState("");
@@ -213,22 +210,7 @@ const AirportDetail = () => {
   // Modal.confirm (static) does not render under React 19; the hook's holder does.
   const [modal, modalHolder] = Modal.useModal();
 
-  /**
-   * After a change: everything about this airport is fetched again (its parts and its cycles' emails), and the emails
-   * and the dashboard, whose lists and counts may have moved. Only what is on screen is fetched at once; the rest when
-   * it is next shown.
-   */
-  const refresh = useCallback(
-    () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: airportKeys.detail(airportId) }),
-        queryClient.invalidateQueries({ queryKey: airportKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: answerSetKeys.all }),
-        queryClient.invalidateQueries({ queryKey: emailKeys.all }),
-        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
-      ]).then(() => undefined),
-    [queryClient, airportId],
-  );
+  const refresh = useRefreshAll();
 
   const openAction = (next: Action) => {
     setAction(next);
@@ -424,11 +406,11 @@ const AirportDetail = () => {
    * §9.2 PATCH /airports/{id}/mailing with only `intervalDaysOverride` (null = the interval setting) and the optional
    * reason, from the Mailing card's popup. A stale mailing closes the popup with a message; the page reloads either way.
    */
-  const saveInterval = async (override: number | null, reason: string) => {
+  const saveInterval = async (override: number | null, reason: string, lockVersion: number) => {
     if (!airport) return;
     try {
       await pyservices.patch(`/onboarding/airports/${airport.id}/mailing`, {
-        lockVersion: airport.mailing.lockVersion,
+        lockVersion,
         intervalDaysOverride: override,
         ...(reason ? { reason } : {}),
       });
@@ -666,7 +648,7 @@ const AirportDetail = () => {
                       vendors={vendors}
                       error={vendorsError}
                       canEdit={canEditAirport}
-                      onSaved={() => queryClient.invalidateQueries({ queryKey: airportKeys.part(airportId, "vendors") })}
+                      onSaved={refresh}
                     />
                   </section>
 

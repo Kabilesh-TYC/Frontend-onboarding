@@ -1,8 +1,8 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import type { ChangeSetDetail, ChangeSetItem, Page } from "../types";
 import { getData, type ListParams } from "./fetch";
 
-/** The change history (PRD API §15.1). `historyKeys.all` refreshes it after anything that writes a change. */
+/** The change history (PRD API §15.1). */
 export const historyKeys = {
   all: ["history"] as const,
   list: (params: ListParams) => [...historyKeys.all, "list", params] as const,
@@ -12,6 +12,7 @@ export const historyKeys = {
 export const historyListQuery = (params: ListParams) =>
   queryOptions({
     queryKey: historyKeys.list(params),
+    placeholderData: keepPreviousData, // a list keeps the shown page while the next one loads
     queryFn: () => getData<Page<ChangeSetItem>>("/onboarding/history", params),
   });
 

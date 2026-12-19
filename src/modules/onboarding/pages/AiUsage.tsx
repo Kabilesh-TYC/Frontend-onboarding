@@ -1,11 +1,11 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Alert, Button, Card, DatePicker, Progress, Spin, Table, Tag, Tooltip } from "antd";
 import { Info } from "lucide-react";
 import dayjs from "dayjs";
 import { useCan } from "../access";
-import { errorText, formatDateTime } from "../format";
+import { formatDateTime, loadErrorText } from "../format";
 import { valueLabel } from "../meta";
 import { aiCallsQuery, aiUsageQuery } from "../queries/ai";
 import type { AiCallItem, AiUsage as AiUsageSummary } from "../types";
@@ -91,15 +91,11 @@ const AiUsage = () => {
 
   const usageResult = useQuery(aiUsageQuery(month));
   const usage = usageResult.data ?? null;
-  const usageError = usageResult.error ? errorText(usageResult.error) : null;
+  const usageError = loadErrorText(usageResult.error);
 
-  // The shown page of calls stays while the next one loads (a month, status or page change).
-  const callsResult = useQuery({
-    ...aiCallsQuery({ month, page, limit: PAGE_SIZE, status: statuses.length ? statuses.join(",") : undefined }),
-    placeholderData: keepPreviousData,
-  });
+  const callsResult = useQuery(aiCallsQuery({ month, page, limit: PAGE_SIZE, status: statuses.length ? statuses.join(",") : undefined }));
   const calls = callsResult.data;
-  const callsError = callsResult.error ? errorText(callsResult.error) : null;
+  const callsError = loadErrorText(callsResult.error);
   const loading = callsResult.isFetching;
 
   const chooseMonth = (value: string) => {

@@ -4,7 +4,7 @@ import { Alert, Button, Card, Collapse, Select, Spin, Tag, Tooltip } from "antd"
 import { BellRing, CircleCheck, Clock, ExternalLink, Info, Mail, Send } from "lucide-react";
 import pyservices from "../../../pyservices/client";
 import { useCan } from "../access";
-import { errorText, formatDate, formatDateTime, statusColor } from "../format";
+import { errorText, formatDate, formatDateTime, statusColor, loadErrorText } from "../format";
 import { CYCLE_PURPOSES, labelOf } from "../labels";
 import { optionLabel, useMeta } from "../meta";
 import { cycleQuery, manualEntryRepliesQuery } from "../queries/airports";
@@ -123,7 +123,7 @@ const useCycleEmails = (cycle: Cycle) => {
     ...cycleQuery(cycle.airportId, cycle.id),
     select: (detail) => [...detail.emails].reverse(),
   });
-  return { emails: data ?? null, error: error ? errorText(error) : null };
+  return { emails: data ?? null, error: loadErrorText(error) };
 };
 
 /**
@@ -300,17 +300,19 @@ const ManualEntryPanel = ({
 }) => {
   const can = useCan();
   const { meta } = useMeta();
-  const repliesResult = useQuery(manualEntryRepliesQuery(airport.id));
+  const [link, setLink] = useState<ManualEntryLink | null>(null);
+  // While the form is open the list stays as it was when it opened, so the request or reply it answers cannot vanish
+  // under it (the airport answering meanwhile, or a cycle cancelled).
+  const repliesResult = useQuery({ ...manualEntryRepliesQuery(airport.id), enabled: !link });
   const replies = repliesResult.data?.items ?? null;
   const cycle = repliesResult.data?.awaitingCycle ?? null;
-  const repliesError = repliesResult.error ? errorText(repliesResult.error) : null;
+  const repliesError = loadErrorText(repliesResult.error);
   const [choice, setChoice] = useState<Choice>(null);
   const replyId = choice && choice !== NO_REPLY && choice !== REQUEST ? choice : null;
   const cycleId = choice === REQUEST && cycle ? cycle.id : null;
   const [reply, setReply] = useState<LoadedReply | null>(null);
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
-  const [link, setLink] = useState<ManualEntryLink | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [frameHeight, setFrameHeight] = useState<number | null>(null);
 

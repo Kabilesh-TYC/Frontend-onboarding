@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { Alert, Button, Modal, Table, Tag, Tooltip } from "antd";
 import { Info } from "lucide-react";
@@ -10,13 +10,11 @@ import ActionModal from "../components/ActionModal";
 import EmailPreview from "../components/EmailPreview";
 import PillNav from "../components/PillNav";
 import { ANSWER_SET_SECTIONS } from "../flagLinks";
-import { errorText, formatDateTime } from "../format";
+import { errorText, formatDateTime, loadErrorText } from "../format";
 import { optionLabel, useMeta, valueLabel } from "../meta";
-import { bankNoticeKeys, bankNoticeListQuery } from "../queries/bankNotices";
-import { dashboardKeys } from "../queries/dashboard";
-import { emailKeys } from "../queries/emails";
-import { historyKeys } from "../queries/history";
+import { bankNoticeListQuery } from "../queries/bankNotices";
 import type { BankNoticeItem, EmailDetail } from "../types";
+import { useRefreshAll } from "../queryClient";
 
 const PAGE_SIZE = 50;
 const DISCARD_REASON_MAX = 500; // §3.1
@@ -78,31 +76,21 @@ const BankNotices = () => {
   const [pending, setPending] = useState<Pending | null>(null);
   const [opening, setOpening] = useState<string | null>(null); // the notice whose lockVersion is being read
 
-  const queryClient = useQueryClient();
-  // The shown page stays while the next one loads (a tab or page change).
   const {
     data: result,
     error: loadError,
     isFetching: loading,
     refetch,
-  } = useQuery({
-    ...bankNoticeListQuery({
+  } = useQuery(
+    bankNoticeListQuery({
       status: (VIEWS.find((item) => item.value === view)?.statuses ?? []).join(","),
       page,
       limit: PAGE_SIZE,
     }),
-    placeholderData: keepPreviousData,
-  });
-  const error = actionError ?? (loadError ? errorText(loadError) : null);
+  );
+  const error = loadErrorText(loadError);
 
-  /** After an approve or discard: the notices, the emails (a notice is one), the history and the dashboard. */
-  const refresh = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: bankNoticeKeys.all }),
-      queryClient.invalidateQueries({ queryKey: emailKeys.all }),
-      queryClient.invalidateQueries({ queryKey: historyKeys.all }),
-      queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
-    ]);
+  const refresh = useRefreshAll();
 
   const showPreview = (notice: BankNoticeItem) => setPreview(notice);
 
@@ -171,18 +159,28 @@ const BankNotices = () => {
             value={view}
             options={VIEWS}
             onChange={(value) => {
+              setActionError(null);
               setPage(1);
               setView(value);
             }}
           />
         </div>
         <div className="lg:justify-self-end">
-          <Button onClick={() => refetch()} loading={loading}>
+          <Button
+            onClick={() => {
+              setActionError(null);
+              refetch();
+            }}
+            loading={loading}
+          >
             Refresh
           </Button>
         </div>
       </div>
-      {error && <Alert type="error" showIcon message={error} className="!mb-4" closable onClose={() => setActionError(null)} />}
+      {error && <Alert type="error" showIcon message={error} className="!mb-4" />}
+      {actionError && (
+        <Alert type="error" showIcon message={actionError} className="!mb-4" closable onClose={() => setActionError(null)} />
+      )}
       {metaError && <Alert type="warning" showIcon message={metaError} className="!mb-4" />}
       {!!total && (
         <div className="mb-3 text-xs text-slate-500">
@@ -205,7 +203,10 @@ const BankNotices = () => {
             total: total ?? 0,
             showSizeChanger: false,
             hideOnSinglePage: true,
-            onChange: setPage,
+            onChange: (next) => {
+              setActionError(null);
+              setPage(next);
+            },
             className: "!px-4",
           }}
           columns={[

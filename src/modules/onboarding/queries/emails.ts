@@ -1,10 +1,9 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import type { EmailDetail, EmailListItem, Page } from "../types";
 import { getData, type ListParams } from "./fetch";
 
 /**
- * Emails (PRD API §10). `emailKeys.all` refreshes every email query at once, the lists and the single emails, e.g.
- * after an email is sent again; a list is cached per set of filters.
+ * Emails (PRD API §10): the lists, each cached per set of filters, and the single emails.
  */
 export const emailKeys = {
   all: ["emails"] as const,
@@ -15,6 +14,7 @@ export const emailKeys = {
 export const emailListQuery = (params: ListParams) =>
   queryOptions({
     queryKey: emailKeys.list(params),
+    placeholderData: keepPreviousData, // a list keeps the shown page while the next one loads
     queryFn: () => getData<Page<EmailListItem>>("/onboarding/emails", params),
   });
 

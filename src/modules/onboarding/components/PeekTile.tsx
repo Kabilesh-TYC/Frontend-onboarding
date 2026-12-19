@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { Alert, Spin } from "antd";
 import { useQuery, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { errorText } from "../format";
+import { loadErrorText } from "../format";
 
 /** One item of a peek: a title, a line under it, when it happened, and the page it opens. */
 export interface PeekRow {
@@ -75,7 +75,7 @@ const PeekTile = <T, K extends QueryKey>({ label, value, hint, tone = "default",
   const reduce = useReducedMotion();
   const [open, setOpen] = useState(false);
   const { data: rows, error: loadError } = useQuery({ ...query, enabled: open });
-  const error = loadError ? errorText(loadError) : null;
+  const error = loadErrorText(loadError);
   const tileRef = useRef<HTMLButtonElement>(null);
   const colors = TONES[tone];
   const shared = (part: string) => (reduce ? undefined : `${id}-${part}`);
