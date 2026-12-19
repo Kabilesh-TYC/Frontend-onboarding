@@ -25,6 +25,8 @@ export interface PeekStory {
   cta: string;
   /** Shown when there is nothing to list. */
   empty: string;
+  /** The heading over the items; "Waiting now" when left out. */
+  listTitle?: string;
 }
 
 type Tone = "default" | "attention" | "danger";
@@ -175,7 +177,7 @@ const PeekTile = <T, K extends QueryKey>({ label, value, hint, tone = "default",
                   {/* The items */}
                   <motion.section {...reveal(0.22)} aria-label="Waiting">
                     <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                      {rows && rows.length > 0 ? (rows.length < value ? `The first ${rows.length}` : "Waiting now") : "Waiting now"}
+                      {rows && rows.length > 0 && rows.length < value ? `The first ${rows.length}` : (story.listTitle ?? "Waiting now")}
                     </h3>
                     {error && <Alert type="error" showIcon message={error} />}
                     {!error && !rows && (

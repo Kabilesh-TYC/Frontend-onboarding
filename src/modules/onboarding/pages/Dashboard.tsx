@@ -9,8 +9,7 @@ import { EMAIL_KINDS, labelOf } from "../labels";
 import { valueLabel } from "../meta";
 import { answerSetListQuery } from "../queries/answerSets";
 import { bankNoticeListQuery } from "../queries/bankNotices";
-import { dashboardQuery } from "../queries/dashboard";
-import { emailListQuery } from "../queries/emails";
+import { dashboardQuery, notDeliveredQuery } from "../queries/dashboard";
 import { replyListQuery } from "../queries/replies";
 import type { AnswerSetListItem, BankNoticeItem, EmailListItem, Page, ReplyListItem } from "../types";
 
@@ -80,16 +79,16 @@ const STORIES: Record<"review" | "replies" | "notices" | "failed", PeekStory> = 
     empty: "No notices are waiting for approval.",
   },
   failed: {
-    headline: (count) => (count === 1 ? "email failed in the last 7 days" : "emails failed in the last 7 days"),
+    headline: (count) => (count === 1 ? "email was not delivered in the last 7 days" : "emails were not delivered in the last 7 days"),
     cta: "Go to emails",
-    empty: "No emails have failed.",
+    empty: "Every email of the last 7 days was delivered.",
+    listTitle: "Latest",
   },
 };
 
 const peekReview = answerSetListQuery({ status: "needs_review", sort: "submittedAt", limit: PEEK_LIMIT });
 const peekReplies = replyListQuery({ matchStatus: "unmatched,ambiguous", sort: "-receivedAt", limit: PEEK_LIMIT });
 const peekNotices = bankNoticeListQuery({ status: "awaiting_approval", limit: PEEK_LIMIT });
-const peekFailed = emailListQuery({ status: "failed", sort: "-createdAt", limit: PEEK_LIMIT });
 
 /** The first rows of each tile's list, as the pop-up shows them (each query's `select`). */
 const reviewRows = (page: Page<AnswerSetListItem>): PeekRow[] =>
@@ -124,14 +123,25 @@ const noticeRows = (page: Page<BankNoticeItem>): PeekRow[] =>
     to: `/onboarding/emails/${item.id}`,
   }));
 
-const failedRows = (page: Page<EmailListItem>): PeekRow[] =>
-  page.items.map((item) => ({
-    key: item.id,
-    title: airportName(item.airport),
-    meta: `${labelOf(EMAIL_KINDS, item.kind).label}${item.sequenceInCycle ? ` ${item.sequenceInCycle}` : ""} · ${plural(item.attemptCount, "try", "tries")}`,
-    at: item.failedAt,
-    to: `/onboarding/emails/${item.id}`,
-  }));
+/** Failed and bounced emails together, newest first: what happened, then which email it was. */
+const notDeliveredRows = ({ failed, bounced }: { failed: EmailListItem[]; bounced: EmailListItem[] }): PeekRow[] => {
+  const kind = (item: EmailListItem) =>
+    `${labelOf(EMAIL_KINDS, item.kind).label}${item.sequenceInCycle ? ` ${item.sequenceInCycle}` : ""}`;
+  const rows = [
+    ...failed.map((item) => ({ item, at: item.failedAt, meta: `Could not be sent · ${kind(item)} · ${plural(item.attemptCount, "try", "tries")}` })),
+    ...bounced.map((item) => ({ item, at: item.sentAt, meta: `Bounced · ${kind(item)}` })),
+  ];
+  return rows
+    .sort((a, b) => Date.parse(b.at ?? "") - Date.parse(a.at ?? ""))
+    .slice(0, PEEK_LIMIT)
+    .map(({ item, at, meta }) => ({
+      key: item.id,
+      title: airportName(item.airport),
+      meta,
+      at,
+      to: `/onboarding/emails/${item.id}`,
+    }));
+};
 
 /** A label on the left, its value on the right. */
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -153,9 +163,12 @@ const OnboardingDashboard = () => {
   const can = useCan();
   // Fetched again every minute while open (dashboardQuery), when the tab gets focus, and by Refresh.
   const { data: dashboard, error: loadError, isFetching, refetch } = useQuery(dashboardQuery());
+  // Bounced emails of the last week, added to the failed ones the dashboard counts (the tile's number).
+  const { data: notDelivered } = useQuery(notDeliveredQuery());
   const error = loadError ? errorText(loadError) : null;
 
   const mailing = dashboard?.mailing;
+  const notDeliveredCount = (mailing?.failedLast7Days ?? 0) + (notDelivered?.bounced.length ?? 0);
   const byStatus = dashboard?.airports.byAnswerStatus;
   const review = dashboard?.review;
   const sentPercent =
@@ -222,12 +235,12 @@ const OnboardingDashboard = () => {
                 story={STORIES.notices}
               />
               <PeekTile
-                label="Failed emails, last 7 days"
-                value={mailing.failedLast7Days}
-                tone={mailing.failedLast7Days > 0 ? "danger" : "default"}
-                hint={plural(mailing.bouncedRecipients, "bounced recipient")}
+                label="Not delivered, last 7 days"
+                value={notDeliveredCount}
+                tone={notDeliveredCount > 0 ? "danger" : "default"}
+                hint={plural(mailing.bouncedRecipients, "address", "addresses") + " still bouncing"}
                 to="/onboarding/emails"
-                query={{ ...peekFailed, select: failedRows }}
+                query={{ ...notDeliveredQuery(), select: notDeliveredRows }}
                 story={STORIES.failed}
               />
             </div>
