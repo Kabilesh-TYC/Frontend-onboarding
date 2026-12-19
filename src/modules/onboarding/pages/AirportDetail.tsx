@@ -7,6 +7,7 @@ import { useCan } from "../access";
 import Breadcrumbs from "../components/Breadcrumbs";
 import SectionNav from "../components/SectionNav";
 import ActionModal from "../components/ActionModal";
+import BounceReason from "../components/BounceReason";
 import ContactHistory from "../components/ContactHistory";
 import ManualEntryPanel from "../components/ManualEntryPanel";
 import AirportInfoCard from "../components/AirportInfoCard";
@@ -723,17 +724,27 @@ const AirportDetail = () => {
                           {
                             title: "Status",
                             key: "status",
+                            // "Not emailed" only when no tag says why (mail role None); a bounce or Do not contact says it.
                             render: (_, row) => (
-                              <span className="inline-flex flex-wrap gap-1">
-                                {row.usable ? <Tag color="green">Will be emailed</Tag> : <Tag>Not emailed</Tag>}
-                                {row.doNotContact && <Tag color="red">Do not contact</Tag>}
-                                {row.bounce.bouncedAt && <Tag color="orange">Bounced {formatDateTime(row.bounce.bouncedAt)}</Tag>}
-                                {row.source === "forwarded" && row.sourceInboundEmailId && (
-                                  <Link to={`/onboarding/replies/${row.sourceInboundEmailId}`}>
-                                    <Tag color="purple">Forwarded</Tag>
-                                  </Link>
-                                )}
-                              </span>
+                              <div className="max-w-sm">
+                                <span className="inline-flex flex-wrap gap-1">
+                                  {row.usable ? (
+                                    <Tag color="green">Will be emailed</Tag>
+                                  ) : (
+                                    !row.bounce.bouncedAt && !row.doNotContact && <Tag>Not emailed</Tag>
+                                  )}
+                                  {row.doNotContact && <Tag color="red">Do not contact</Tag>}
+                                  {row.bounce.bouncedAt && (
+                                    <Tag color="red">Bounced {formatDateTime(row.bounce.bouncedAt)}</Tag>
+                                  )}
+                                  {row.source === "forwarded" && row.sourceInboundEmailId && (
+                                    <Link to={`/onboarding/replies/${row.sourceInboundEmailId}`}>
+                                      <Tag color="purple">Forwarded</Tag>
+                                    </Link>
+                                  )}
+                                </span>
+                                {row.bounce.bouncedAt && <BounceReason reason={row.bounce.reason} address={row.email} />}
+                              </div>
                             ),
                           },
                           {

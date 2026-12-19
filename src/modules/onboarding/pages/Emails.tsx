@@ -7,10 +7,10 @@ import { useCan } from "../access";
 import { airportLabel, useAirportSearch } from "../airportSearch";
 import ExportButton from "../components/ExportButton";
 import PillNav from "../components/PillNav";
-import StatusTag from "../components/StatusTag";
+import EmailStatusTag from "../components/EmailStatusTag";
 import { useFillHeight } from "../fillHeight";
 import { errorText, formatDateTime } from "../format";
-import { EMAIL_KINDS, EMAIL_STATUSES, labelOf } from "../labels";
+import { EMAIL_KINDS, labelOf } from "../labels";
 import { useMeta } from "../meta";
 import { LIFT, TABLE_HEAD, TABLE_THEME } from "../surface";
 import type { Airport, EmailListItem, Option, Page } from "../types";
@@ -308,7 +308,7 @@ const Emails = () => {
                 dataIndex: "status",
                 render: (value: string, row) => (
                   <div>
-                    <StatusTag list={EMAIL_STATUSES} value={value} />
+                    <EmailStatusTag status={value} recipients={row.recipients} />
                     {row.attemptCount > 1 && <div className="mt-1 text-xs text-slate-500">{row.attemptCount} tries</div>}
                   </div>
                 ),

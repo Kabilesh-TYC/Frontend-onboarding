@@ -45,6 +45,9 @@ const atcSatcoText = (airport: Airport, answers: AnswerSet | null) => {
  */
 const AirportDetailsCard = ({ airport, operatorType, currentAnswers, waitingSetId, onEdit, editDisabled }: AirportDetailsCardProps) => {
   const answer = answerStatusLabel(airport.answerStatus);
+  // "Reachable" means the airport may be emailed and still has a working To address (`to` counts usable ones only).
+  const noWorkingTo = airport.recipients.to === 0;
+  const bounced = airport.recipients.bounced > 0;
   const updatedBy = airport.updatedBy?.name;
   // Confirming answers updates the airport too; when that is its last change, the answers panel already shows the time.
   const updateShown = formatDateTime(airport.updatedAt) !== formatDateTime(airport.currentAnswerSet?.confirmedAt);
@@ -57,10 +60,12 @@ const AirportDetailsCard = ({ airport, operatorType, currentAnswers, waitingSetI
     <Card title="Airport details" className="flex h-full flex-col" styles={{ body: CARD_BODY }} extra={editButton}>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <StatusTile caption="Answers" value={answer.label} tone={tagTone(answer.color)} icon={ANSWER_ICONS[answer.value] ?? Clock} />
-        {airport.emailContactable ? (
-          <StatusTile caption="Email" value="Reachable" tone="green" icon={MailCheck} />
-        ) : (
+        {!airport.emailContactable ? (
           <StatusTile caption="Email" value="Can't email" tone="red" icon={MailX} />
+        ) : noWorkingTo ? (
+          <StatusTile caption="Email" value={bounced ? "Address bounced" : "No To address"} tone="red" icon={MailX} />
+        ) : (
+          <StatusTile caption="Email" value="Reachable" tone="green" icon={MailCheck} />
         )}
         {airport.isActive ? (
           <StatusTile caption="Status" value="Active" tone="green" icon={CircleCheck} />
@@ -71,6 +76,13 @@ const AirportDetailsCard = ({ airport, operatorType, currentAnswers, waitingSetI
       {!airport.emailContactable && (
         <div className="mt-2 rounded-lg bg-red-50 px-3 py-1.5 text-xs text-red-700">
           Can't email{airport.notContactableReason ? `: ${airport.notContactableReason}` : " this airport"}
+        </div>
+      )}
+      {airport.emailContactable && noWorkingTo && (
+        <div className="mt-2 rounded-lg bg-red-50 px-3 py-1.5 text-xs text-red-700">
+          {bounced
+            ? "Emails to this airport are bouncing back: no To address works. Correct or replace it under Recipients."
+            : "This airport has no To address to email. Add one under Recipients."}
         </div>
       )}
 

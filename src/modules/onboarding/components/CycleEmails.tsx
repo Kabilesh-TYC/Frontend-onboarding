@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Tag } from "antd";
 import pyservices from "../../../pyservices/client";
+import { emailBounceStatus } from "../bounce";
 import { errorText, formatDateTime, statusColor } from "../format";
+import EmailStatusTag from "./EmailStatusTag";
 import { optionLabel } from "../meta";
 import { CYCLE_COLUMN_WIDTHS } from "../surface";
 import type { CycleDetail, EmailListItem, Option } from "../types";
@@ -61,7 +63,11 @@ const CycleEmails = ({ cycleId, emailKinds, emailStatuses }: CycleEmailsProps) =
             {email.sequenceInCycle !== null && <span className="ml-1 text-slate-400">{email.sequenceInCycle}</span>}
           </span>
           <span>
-            <Tag color={statusColor(email.status)}>{optionLabel(emailStatuses, email.status)}</Tag>
+            {emailBounceStatus(email.status, email.recipients) ? (
+              <EmailStatusTag status={email.status} recipients={email.recipients} />
+            ) : (
+              <Tag color={statusColor(email.status)}>{optionLabel(emailStatuses, email.status)}</Tag>
+            )}
           </span>
           <span className="text-slate-500">{formatDateTime(email.sentAt)}</span>
           <Link to={`/onboarding/emails/${email.id}`} className="truncate">

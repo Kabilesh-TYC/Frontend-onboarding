@@ -8,10 +8,12 @@ import BackButton from "../components/BackButton";
 import ActionModal from "../components/ActionModal";
 import EmailPreview from "../components/EmailPreview";
 import InfoRow from "../components/InfoRow";
-import StatusTag from "../components/StatusTag";
+import BounceReason from "../components/BounceReason";
+import EmailStatusTag from "../components/EmailStatusTag";
 import Surface from "../components/Surface";
+import { bounceWords } from "../bounce";
 import { errorText, formatBytes, formatDateTime } from "../format";
-import { EMAIL_KINDS, EMAIL_STATUSES, labelOf } from "../labels";
+import { EMAIL_KINDS, labelOf } from "../labels";
 import { valueLabel } from "../meta";
 import type { EmailAddress, EmailDetail as Email, UserRef } from "../types";
 
@@ -119,6 +121,20 @@ const steps = (email: Email): { at: string; color: string; text: ReactNode }[] =
       ),
     },
   ];
+  // A bounce comes back after "Sent", one per address that failed.
+  for (const address of email.addresses) {
+    if (!address.bouncedAt) continue;
+    list.push({
+      at: address.bouncedAt,
+      color: "red",
+      text: (
+        <>
+          Bounced: couldn't be delivered to {address.emailAddress}
+          <span className="block text-xs font-normal text-red-600">{bounceWords(address.bounceReason, address.emailAddress)}</span>
+        </>
+      ),
+    });
+  }
   // In the order the steps happen; several often share the same minute.
   return list.filter((step): step is { at: string; color: string; text: ReactNode } => step.at !== null);
 };
@@ -188,7 +204,7 @@ const EmailDetail = () => {
                 <div className="min-w-0">
                   <h1 className="text-xl font-semibold text-slate-800">{email.subject || "(no subject)"}</h1>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                    <StatusTag list={EMAIL_STATUSES} value={email.status} />
+                    <EmailStatusTag status={email.status} recipients={email.recipients} />
                     <span>
                       {kindText(email)} to{" "}
                       <Link to={`/onboarding/airports/${email.airport.id}`}>
@@ -295,7 +311,7 @@ const EmailDetail = () => {
                             <Tag color="red" className="!m-0">
                               Bounced {formatDateTime(row.bouncedAt)}
                             </Tag>
-                            {row.bounceReason && <span className="mt-1 block text-xs text-slate-500">{row.bounceReason}</span>}
+                            <BounceReason reason={row.bounceReason} address={row.emailAddress} />
                           </span>
                         ) : (
                           <span className="text-slate-400">No</span>
