@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Alert, Button, Descriptions, Modal, Select, Spin } from "antd";
 import toast from "react-hot-toast";
@@ -8,6 +9,7 @@ import { useAirportSearch } from "../airportSearch";
 import { errorText, formatDateTime } from "../format";
 import { ZOHO_ERRORS, ZOHO_STATUSES } from "../labels";
 import { questionTitle, useMeta, valueLabel } from "../meta";
+import { zohoSubmissionQuery } from "../queries/replies";
 import type { ZohoSubmission } from "../types";
 import ActionModal from "./ActionModal";
 import StatusTag from "./StatusTag";
@@ -29,21 +31,10 @@ const ZohoSubmissionModal = ({ id, onClose, onMatched }: { id: string; onClose: 
   const can = useCan();
   const { meta } = useMeta();
   const airportSearch = useAirportSearch();
-  const [item, setItem] = useState<ZohoSubmission | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: item, error: loadError } = useQuery(zohoSubmissionQuery(id));
+  const error = loadError ? errorText(loadError) : null;
   const [matching, setMatching] = useState(false);
   const [airportId, setAirportId] = useState<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    pyservices
-      .get<ZohoSubmission>(`/onboarding/zoho-submissions/${id}`)
-      .then(({ data }) => live && setItem(data))
-      .catch((err) => live && setError(errorText(err)));
-    return () => {
-      live = false;
-    };
-  }, [id]);
 
   const canMatch = !!item && can("replies.match") && ASSIGNABLE.includes(item.status) && !item.payloadDeleted;
 

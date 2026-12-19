@@ -1,4 +1,5 @@
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Button, Popover, Select, Table, Tag, Tooltip } from "antd";
 import toast from "react-hot-toast";
@@ -10,7 +11,10 @@ import ZohoSubmissionModal from "../components/ZohoSubmissionModal";
 import { useFillHeight } from "../fillHeight";
 import { errorText, formatDateTime } from "../format";
 import { MATCH_STATUSES, PROCESSING_STATUSES, REPLY_KINDS, REPLY_SOURCES, ZOHO_STATUSES } from "../labels";
-import type { InboxFolder, Page, ReplyListItem, ReplySource } from "../types";
+import { answerSetKeys } from "../queries/answerSets";
+import { dashboardKeys } from "../queries/dashboard";
+import { inboxQuery, replyKeys, replyListQuery } from "../queries/replies";
+import type { InboxFolder, ReplyListItem, ReplySource } from "../types";
 
 const PAGE_SIZE = 50;
 const RUN_POLL_MS = 3000;
@@ -138,11 +142,8 @@ const Replies = () => {
   // The table ends at the window's bottom; its rows scroll inside the card under a fixed header (as Airports, Emails).
   const { ref: tableCard, height: tableHeight } = useFillHeight();
   const [view, setView] = useState<View>("to_match");
-  const [result, setResult] = useState<Page<ReplyListItem> | null>(null);
-  const [inbox, setInbox] = useState<InboxFolder[]>([]);
   const [page, setPage] = useState(1);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const { isSuperadmin } = useContext(AccessContext);
   const [fetching, setFetching] = useState(false);
   const unmounted = useRef(false);
@@ -153,35 +154,36 @@ const Replies = () => {
     [],
   );
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const statuses = VIEWS.find((item) => item.value === view)?.statuses ?? [];
-    try {
-      const [repliesResponse, inboxResponse] = await Promise.all([
-        pyservices.get<Page<ReplyListItem>>("/onboarding/replies", {
-          params: {
-            matchStatus: statuses.join(","),
-            source: sources.length ? sources.join(",") : undefined,
-            sort: "-receivedAt",
-            page,
-            limit: PAGE_SIZE,
-          },
-        }),
-        pyservices.get<{ items: InboxFolder[] }>("/onboarding/inbox"),
-      ]);
-      setResult(repliesResponse.data);
-      setInbox(inboxResponse.data.items);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [view, page, sources]);
+  const statuses = VIEWS.find((item) => item.value === view)?.statuses ?? [];
+  // The shown page stays while the next one loads (a tab, filter or page change).
+  const list = useQuery({
+    ...replyListQuery({
+      matchStatus: statuses.join(","),
+      source: sources.length ? sources.join(",") : undefined,
+      sort: "-receivedAt",
+      page,
+      limit: PAGE_SIZE,
+    }),
+    placeholderData: keepPreviousData,
+  });
+  const inboxResult = useQuery(inboxQuery());
+  const result = list.data;
+  const inbox = inboxResult.data ?? [];
+  const loadError = list.error ?? inboxResult.error;
+  const error = loadError ? errorText(loadError) : null;
+  const loading = list.isFetching || inboxResult.isFetching;
+  const reload = () => {
+    list.refetch();
+    inboxResult.refetch();
+  };
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  /** After a mailbox check or a Zoho match: the replies and mailbox strip, the review queue and the dashboard. */
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: replyKeys.all }),
+      queryClient.invalidateQueries({ queryKey: answerSetKeys.all }),
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+    ]);
 
   /**
    * PRD API POST /jobs/inbox_reader/run (superadmin): queues a mailbox check now; the worker takes it on its next tick.
@@ -210,7 +212,7 @@ const Replies = () => {
       } else {
         toast.error(run.error ? `The mailbox check failed: ${run.error}` : "The mailbox check failed.");
       }
-      await load();
+      await refresh();
     } catch (err) {
       if (!unmounted.current) toast.error(errorText(err));
     } finally {
@@ -273,7 +275,7 @@ const Replies = () => {
               {fetching ? "Fetching…" : "Fetch now"}
             </Button>
           ) : (
-            <Button onClick={load} loading={loading}>
+            <Button onClick={reload} loading={loading}>
               Refresh
             </Button>
           )}
@@ -436,7 +438,7 @@ const Replies = () => {
           onClose={closeZoho}
           onMatched={() => {
             closeZoho();
-            load();
+            refresh();
           }}
         />
       )}

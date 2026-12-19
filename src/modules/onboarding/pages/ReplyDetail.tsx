@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Card, Checkbox, Collapse, Select, Spin, Tooltip } from "antd";
 import toast from "react-hot-toast";
@@ -20,8 +21,13 @@ import {
   REPLY_KINDS,
 } from "../labels";
 import { optionLabel, useMeta, valueLabel } from "../meta";
+import { airportKeys } from "../queries/airports";
+import { answerSetKeys } from "../queries/answerSets";
+import { dashboardKeys } from "../queries/dashboard";
+import { emailListQuery } from "../queries/emails";
+import { replyKeys, replyQuery } from "../queries/replies";
 import { getRaw } from "../raw";
-import type { EmailListItem, Page, ReplyDetail as Reply } from "../types";
+import type { ReplyDetail as Reply } from "../types";
 
 type Pending = "assign" | "ignore" | "reprocess";
 type Choice = { value: string; label: string };
@@ -86,9 +92,10 @@ const ReplyDetail = () => {
   const navigate = useNavigate();
   const can = useCan();
   const { meta } = useMeta();
-  const [reply, setReply] = useState<Reply | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const { data: loaded, error: loadError, isPending } = useQuery({ ...replyQuery(id ?? ""), enabled: Boolean(id) });
+  const reply = loaded ?? null;
+  const error = loadError ? errorText(loadError) : null;
   const [body, setBody] = useState<string | null>(null);
   const [bodyError, setBodyError] = useState<string | null>(null);
   const [bodyLoading, setBodyLoading] = useState(false);
@@ -97,29 +104,31 @@ const ReplyDetail = () => {
   const [pending, setPending] = useState<Pending | null>(null);
   const [airportId, setAirportId] = useState<string | null>(null);
   const [emailId, setEmailId] = useState<string | null>(null);
-  const [emailOptions, setEmailOptions] = useState<Choice[]>([]);
-  const [emailLookupError, setEmailLookupError] = useState<string | null>(null);
   const [asReply, setAsReply] = useState(false);
   const airportSearch = useAirportSearch();
-  const lookupError = airportSearch.lookupError ?? emailLookupError;
+  // The chosen airport's request and reminder emails (newest first), for the optional "which email it answers".
+  const emailChoices = useQuery({
+    ...emailListQuery({ airportId: airportId ?? "", kind: "request,reminder", limit: 20 }),
+    enabled: Boolean(airportId),
+    select: (data): Choice[] =>
+      data.items.map((email) => ({
+        value: email.id,
+        label: `${valueLabel(email.kind)}: ${
+          email.sentAt ? `sent ${formatDateTime(email.sentAt)}` : optionLabel(meta?.emailStatuses, email.status)
+        }`,
+      })),
+  });
+  const emailOptions = airportId ? emailChoices.data ?? [] : [];
+  const lookupError = airportSearch.lookupError ?? (airportId && emailChoices.error ? errorText(emailChoices.error) : null);
 
-  const load = useCallback(async () => {
-    if (!id) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const { data } = await pyservices.get<Reply>(`/onboarding/replies/${id}`);
-      setReply(data);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  /** After an action: this reply and the Replies list, the review queue, the airports and the dashboard. */
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: replyKeys.all }),
+      queryClient.invalidateQueries({ queryKey: answerSetKeys.all }),
+      queryClient.invalidateQueries({ queryKey: airportKeys.all }),
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+    ]);
 
   const base = `/onboarding/replies/${id}`;
 
@@ -141,33 +150,12 @@ const ReplyDetail = () => {
     setAirportId(null);
     airportSearch.clear();
     setEmailId(null);
-    setEmailOptions([]);
-    setEmailLookupError(null);
     setAsReply(false);
   };
 
-  /** The airport's request and reminder emails (GET /emails, newest first) for the optional email. */
-  const chooseAirport = async (value: string | null) => {
+  const chooseAirport = (value: string | null) => {
     setAirportId(value);
     setEmailId(null);
-    setEmailOptions([]);
-    if (!value) return;
-    try {
-      const { data } = await pyservices.get<Page<EmailListItem>>("/onboarding/emails", {
-        params: { airportId: value, kind: "request,reminder", limit: 20 },
-      });
-      setEmailOptions(
-        data.items.map((email) => ({
-          value: email.id,
-          label: `${valueLabel(email.kind)}: ${
-            email.sentAt ? `sent ${formatDateTime(email.sentAt)}` : optionLabel(meta?.emailStatuses, email.status)
-          }`,
-        }))
-      );
-      setEmailLookupError(null);
-    } catch (err) {
-      setEmailLookupError(errorText(err));
-    }
   };
 
   const submit = async (reason: string) => {
@@ -186,7 +174,7 @@ const ReplyDetail = () => {
         toast.success("Its answers are read again in the next mailbox check.");
       }
     } finally {
-      await load();
+      await refresh();
     }
   };
 
@@ -246,7 +234,7 @@ const ReplyDetail = () => {
           }
         />
       ))}
-      <Spin spinning={loading && !reply}>
+      <Spin spinning={Boolean(id) && isPending}>
         {reply && (
           <div className="mt-2 grid min-w-0 gap-4 [&>*]:min-w-0">
             <div className="flex flex-wrap items-start justify-between gap-3">
