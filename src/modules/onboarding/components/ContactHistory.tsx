@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Alert, Button, Checkbox, Drawer, Empty, Spin } from "antd";
 import toast from "react-hot-toast";
 import pyservices from "../../../pyservices/client";
 import { errorText, formatContact, formatDateTime } from "../format";
 import { optionLabel } from "../meta";
+import { airportAnswersQuery } from "../queries/airports";
+import { answerSetVsPreviousQuery } from "../queries/answerSets";
 import type { AnswerSet, AnswerSetListItem, Contact, Meta } from "../types";
 import ActionModal from "./ActionModal";
 
@@ -165,60 +168,49 @@ type Props = {
   onRestored: () => void;
 };
 
+/** One confirmed version's contact changes against the version before it (all its contacts for the first one). */
+const versionOf = (set: AnswerSetListItem, data: AnswerSet): Version => {
+  const first = !data.comparison?.againstAnswerSetId;
+  const changes = first
+    ? Object.entries(
+        data.contacts.reduce<Record<string, Contact[]>>((byCategory, contact) => {
+          (byCategory[contact.category] ??= []).push(contact);
+          return byCategory;
+        }, {}),
+      ).map(([category, after]) => ({ category, before: [], after }))
+    : (data.comparison?.contacts ?? [])
+        .filter((row) => row.changed)
+        .map((row) => ({ category: row.category, before: row.current, after: row.received }));
+  return { set, first, changes };
+};
+
 export default function ContactHistory({ open, onClose, airportId, answerSets, meta, canRestore, onRestored }: Props) {
-  const [versions, setVersions] = useState<Version[] | null>(null);
-  const [current, setCurrent] = useState<AnswerSet | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [picks, setPicks] = useState<Map<string, HistoryPick>>(new Map());
   // The confirm step: per touched category, the current contacts kept (by pickKey); all of them to start with.
   const [keeping, setKeeping] = useState<Set<string> | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    let stale = false;
-    const confirmed = answerSets
-      .filter((set) => set.status === "confirmed" && set.versionNumber !== null)
-      .sort((a, b) => (b.versionNumber ?? 0) - (a.versionNumber ?? 0));
-    setVersions(null);
-    setCurrent(null);
-    setError(null);
+  const confirmed = answerSets
+    .filter((set) => set.status === "confirmed" && set.versionNumber !== null)
+    .sort((a, b) => (b.versionNumber ?? 0) - (a.versionNumber ?? 0));
+  // Read while the drawer is open: the airport's current answers and each confirmed version against the one before.
+  const currentResult = useQuery({ ...airportAnswersQuery(airportId), enabled: open });
+  const versionResults = useQueries({
+    queries: confirmed.map((set) => ({ ...answerSetVsPreviousQuery(set.id), enabled: open })),
+  });
+  const current = currentResult.data ?? null;
+  const loadError = [currentResult, ...versionResults].find((result) => result.error)?.error;
+  const error = loadError ? errorText(loadError) : null;
+  const loadedSets = versionResults.map((result) => result.data);
+  const versions: Version[] | null =
+    currentResult.isSuccess && loadedSets.every((data): data is AnswerSet => data !== undefined)
+      ? loadedSets.map((data, index) => versionOf(confirmed[index], data))
+      : null;
+
+  /** Closing drops the ticked contacts, so the drawer opens afresh. */
+  const close = () => {
     setPicks(new Map());
-    Promise.all([
-      pyservices.get<AnswerSet>(`/onboarding/airports/${airportId}/answers`).then(({ data }) => data),
-      Promise.all(
-        confirmed.map((set) =>
-          pyservices.get<AnswerSet>(`/onboarding/answer-sets/${set.id}`, { params: { compareTo: "previous" } }),
-        ),
-      ),
-    ])
-      .then(([now, responses]) => {
-        if (stale) return;
-        setCurrent(now);
-        setVersions(
-          responses.map(({ data }, index) => {
-            const first = !data.comparison?.againstAnswerSetId;
-            const changes = first
-              ? // The first version: every category it captured.
-                Object.entries(
-                  data.contacts.reduce<Record<string, Contact[]>>((byCategory, contact) => {
-                    (byCategory[contact.category] ??= []).push(contact);
-                    return byCategory;
-                  }, {}),
-                ).map(([category, after]) => ({ category, before: [], after }))
-              : (data.comparison?.contacts ?? [])
-                  .filter((row) => row.changed)
-                  .map((row) => ({ category: row.category, before: row.current, after: row.received }));
-            return { set: confirmed[index], first, changes };
-          }),
-        );
-      })
-      .catch((err) => {
-        if (!stale) setError(errorText(err));
-      });
-    return () => {
-      stale = true;
-    };
-  }, [open, answerSets, airportId]);
+    onClose();
+  };
 
   const shown = versions?.filter((version) => version.changes.length > 0) ?? [];
   const picked = [...picks.values()];
@@ -288,7 +280,7 @@ export default function ContactHistory({ open, onClose, airportId, answerSets, m
     <Drawer
       title="Contact changes"
       open={open}
-      onClose={onClose}
+      onClose={close}
       width={720}
       destroyOnHidden
       footer={

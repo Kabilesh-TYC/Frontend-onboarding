@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { errorBody } from "../format";
-import type { Airport, AirportListItem, AnswerSet, AnswerSetListItem, Cycle, CycleDetail, Page, Recipient, Vendor } from "../types";
+import type { Airport, AirportListItem, AnswerSet, AnswerSetListItem, Cycle, CycleDetail, Page, Recipient, ReplyListItem, Vendor } from "../types";
 import { getData, type ListParams } from "./fetch";
 
 /**
@@ -71,6 +71,14 @@ export const airportAnswersQuery = (id: string) =>
         if (errorBody(err)?.code === "no_current_answers") return null;
         throw err;
       }),
+  });
+
+/** The replies a Manual Entry can be made from, and the request still waiting for the airport's answer (B89, B90). */
+export const manualEntryRepliesQuery = (id: string) =>
+  queryOptions({
+    queryKey: airportKeys.part(id, "manual-entry-replies"),
+    queryFn: () =>
+      getData<{ items: ReplyListItem[]; awaitingCycle: Cycle | null }>(`${base(id)}/manual-entry/replies`),
   });
 
 /** B107: the airport's third-party vendors. */

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Collapse, Select, Spin, Tag, Tooltip } from "antd";
 import { BellRing, CircleCheck, Clock, ExternalLink, Info, Mail, Send } from "lucide-react";
 import pyservices from "../../../pyservices/client";
@@ -6,8 +7,9 @@ import { useCan } from "../access";
 import { errorText, formatDate, formatDateTime, statusColor } from "../format";
 import { CYCLE_PURPOSES, labelOf } from "../labels";
 import { optionLabel, useMeta } from "../meta";
+import { cycleQuery, manualEntryRepliesQuery } from "../queries/airports";
 import { getRaw } from "../raw";
-import type { Cycle, CycleDetail, EmailListItem, ManualEntryLink, Meta, ReplyDetail, ReplyListItem } from "../types";
+import type { Cycle, ManualEntryLink, Meta, ReplyDetail, ReplyListItem } from "../types";
 import { FileTile } from "./FilePreview";
 
 /** The link's expiry, in Asia/Kolkata ("6:51 pm"). */
@@ -115,22 +117,13 @@ const ReplyView = ({ reply, bankAllowed }: { reply: LoadedReply; bankAllowed: (q
   );
 };
 
-/** The cycle's emails (§9.5), newest first, loaded once. */
-const useCycleEmails = (cycleId: string) => {
-  const [emails, setEmails] = useState<EmailListItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    pyservices
-      .get<CycleDetail>(`/onboarding/cycles/${cycleId}`)
-      .then(({ data }) => live && setEmails([...data.emails].reverse()))
-      .catch((err) => live && setError(errorText(err)));
-    return () => {
-      live = false;
-    };
-  }, [cycleId]);
-  return { emails, error };
+/** The cycle's emails (§9.5), newest first: the airport page's cycle query, shared by both request cards. */
+const useCycleEmails = (cycle: Cycle) => {
+  const { data, error } = useQuery({
+    ...cycleQuery(cycle.airportId, cycle.id),
+    select: (detail) => [...detail.emails].reverse(),
+  });
+  return { emails: data ?? null, error: error ? errorText(error) : null };
 };
 
 /**
@@ -139,7 +132,7 @@ const useCycleEmails = (cycleId: string) => {
  * The column is as tall as the form's frame, so the card takes what is left and scrolls inside when that is short.
  */
 const SideRequestCard = ({ cycle }: { cycle: Cycle }) => {
-  const { emails, error } = useCycleEmails(cycle.id);
+  const { emails, error } = useCycleEmails(cycle);
   const request = emails?.find((email) => email.kind === "request") ?? null;
   const steps = [
     {
@@ -217,7 +210,7 @@ const SideRequestCard = ({ cycle }: { cycle: Cycle }) => {
  * newest first, each opening its email page in a new tab (leaving would lose the choice).
  */
 const RequestView = ({ cycle, meta }: { cycle: Cycle; meta: Meta | null }) => {
-  const { emails, error } = useCycleEmails(cycle.id);
+  const { emails, error } = useCycleEmails(cycle);
 
   const facts = [
     { label: "Started", value: formatDateTime(cycle.startedAt) },
@@ -307,9 +300,10 @@ const ManualEntryPanel = ({
 }) => {
   const can = useCan();
   const { meta } = useMeta();
-  const [replies, setReplies] = useState<ReplyListItem[] | null>(null);
-  const [cycle, setCycle] = useState<Cycle | null>(null);
-  const [repliesError, setRepliesError] = useState<string | null>(null);
+  const repliesResult = useQuery(manualEntryRepliesQuery(airport.id));
+  const replies = repliesResult.data?.items ?? null;
+  const cycle = repliesResult.data?.awaitingCycle ?? null;
+  const repliesError = repliesResult.error ? errorText(repliesResult.error) : null;
   const [choice, setChoice] = useState<Choice>(null);
   const replyId = choice && choice !== NO_REPLY && choice !== REQUEST ? choice : null;
   const cycleId = choice === REQUEST && cycle ? cycle.id : null;
@@ -341,23 +335,6 @@ const ManualEntryPanel = ({
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
   }, [link]);
-
-  useEffect(() => {
-    let live = true;
-    pyservices
-      .get<{ items: ReplyListItem[]; awaitingCycle: Cycle | null }>(
-        `/onboarding/airports/${airport.id}/manual-entry/replies`,
-      )
-      .then(({ data }) => {
-        if (!live) return;
-        setReplies(data.items);
-        setCycle(data.awaitingCycle);
-      })
-      .catch((err) => live && setRepliesError(errorText(err)));
-    return () => {
-      live = false;
-    };
-  }, [airport.id]);
 
   // The chosen reply, loaded once (its text view is recorded in the history, as on the reply page).
   useEffect(() => {

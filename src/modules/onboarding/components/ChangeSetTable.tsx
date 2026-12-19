@@ -1,11 +1,11 @@
-import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Alert, Spin, Table, Tag } from "antd";
-import pyservices from "../../../pyservices/client";
 import { errorText, formatDateTime, formatPlain } from "../format";
 import { historyCodeLabel, historyFieldLabel, SOURCE_HEADLINES } from "../historyLabels";
 import { optionLabel, useMeta, valueLabel } from "../meta";
-import type { ChangeSetDetail, ChangeSetItem, FieldChange, Meta, Option, Page } from "../types";
+import { changeSetQuery } from "../queries/history";
+import type { ChangeSetItem, FieldChange, Meta, Option, Page } from "../types";
 import ToggleSwitch from "./ToggleSwitch";
 
 /** B48: without an airport scope, a change set with more field changes than this is not loaded on expand. */
@@ -32,7 +32,6 @@ interface ChangeSetTableProps {
 }
 
 /** One expanded change set: loading, its §15.3 detail, or the error of that call. */
-type DetailState = { status: "loading" } | { status: "ready"; detail: ChangeSetDetail } | { status: "error"; message: string };
 
 /** A record whose field changes are all `added`, shown as one line that expands to its fields. */
 interface CreatedRecord {
@@ -222,6 +221,29 @@ const FieldChanges = ({
  * field changes grouped by record (sensitive values stay masked); without a scope a large change set is not loaded.
  * The Airport column is left out on an airport's own page. Read only (B47): no restore and no reveal.
  */
+/** An expanded row: its field changes, loaded when it is first opened (changeSetQuery). */
+const ChangeSetDetails = ({
+  row,
+  scopeAirportId,
+  meta,
+}: {
+  row: ChangeSetItem;
+  scopeAirportId: string | null;
+  meta: Meta | null;
+}) => {
+  const { data, error } = useQuery(changeSetQuery(row.id, scopeAirportId));
+  if (error) return <Alert type="error" showIcon message={errorText(error)} />;
+  if (!data) return <Spin size="small" />;
+  return (
+    <FieldChanges
+      items={data.fieldChanges}
+      scoped={scopeAirportId !== null}
+      airport={row.timeline?.label ?? null}
+      meta={meta}
+    />
+  );
+};
+
 const ChangeSetTable = ({
   result,
   loading,
@@ -234,30 +256,10 @@ const ChangeSetTable = ({
   scopeAirportId,
   hideAirport = false,
 }: ChangeSetTableProps) => {
-  const [details, setDetails] = useState<Record<string, DetailState>>({});
-  const requested = useRef(new Set<string>());
   const scoped = scopeAirportId !== null;
   const { meta } = useMeta();
 
-  const detailKey = (id: string) => `${id}:${scopeAirportId ?? ""}`;
   const isLarge = (row: ChangeSetItem) => !scopeAirportId && row.fieldChangeCount > LARGE_CHANGE_SET;
-
-  // Change sets never change (append-only), so a loaded detail is kept per scope; a failed load is retried on the
-  // next expand.
-  const loadDetail = async (id: string) => {
-    const key = detailKey(id);
-    if (requested.current.has(key)) return;
-    requested.current.add(key);
-    setDetails((current) => ({ ...current, [key]: { status: "loading" } }));
-    try {
-      const params = scopeAirportId ? { airportId: scopeAirportId } : undefined;
-      const { data } = await pyservices.get<ChangeSetDetail>(`/onboarding/change-sets/${id}`, { params });
-      setDetails((current) => ({ ...current, [key]: { status: "ready", detail: data } }));
-    } catch (err) {
-      requested.current.delete(key);
-      setDetails((current) => ({ ...current, [key]: { status: "error", message: errorText(err) } }));
-    }
-  };
 
   const expanded = (row: ChangeSetItem) => {
     if (isLarge(row)) {
@@ -267,10 +269,7 @@ const ChangeSetTable = ({
         </div>
       );
     }
-    const state = details[detailKey(row.id)];
-    if (!state || state.status === "loading") return <Spin size="small" />;
-    if (state.status === "error") return <Alert type="error" showIcon message={state.message} />;
-    return <FieldChanges items={state.detail.fieldChanges} scoped={scoped} airport={row.timeline?.label ?? null} meta={meta} />;
+    return <ChangeSetDetails row={row} scopeAirportId={scopeAirportId} meta={meta} />;
   };
 
   return (
@@ -300,9 +299,6 @@ const ChangeSetTable = ({
         expandable={{
           expandRowByClick: true,
           expandedRowRender: expanded,
-          onExpand: (open, row) => {
-            if (open && !isLarge(row)) loadDetail(row.id);
-          },
         }}
         columns={[
           {
