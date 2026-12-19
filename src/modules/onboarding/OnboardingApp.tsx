@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { Alert, Button, Spin } from "antd";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import pyservices from "../../pyservices/client";
 import { AccessContext, type OnboardingAccess } from "./access";
 import { errorText } from "./format";
+import { makeQueryClient } from "./queryClient";
 import { useOnboardingShell } from "./shell";
 import ButtonStyle from "./components/ButtonStyle";
 import "./scrollbars.css";
@@ -43,7 +45,7 @@ const SETTINGS_PERMISSIONS = ["mailing.toggle", "mailing_settings.edit", "ai_set
  * The Access page is for confirmed superadmins (/me role "superadmin") only. The permission keys are passed to the
  * pages through AccessContext; menu items, routes and buttons follow them (B45), the API still decides.
  */
-const OnboardingApp = () => {
+const OnboardingLayout = () => {
   const { exitAction } = useOnboardingShell();
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
@@ -204,6 +206,19 @@ const OnboardingApp = () => {
         </main>
       </div>
     </ButtonStyle>
+  );
+};
+
+/**
+ * The module with its data cache (queryClient.ts) around it. The cache is made when the module opens and dropped when
+ * it closes (logging out leaves it), so the next person to sign in on this browser starts with an empty one.
+ */
+const OnboardingApp = () => {
+  const [queryClient] = useState(makeQueryClient);
+  return (
+    <QueryClientProvider client={queryClient}>
+      <OnboardingLayout />
+    </QueryClientProvider>
   );
 };
 

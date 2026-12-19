@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.9",
     "antd": "^5.29.3",
     "axios": "^1.16.0",
     "crypto-js": "^4.2.0",
