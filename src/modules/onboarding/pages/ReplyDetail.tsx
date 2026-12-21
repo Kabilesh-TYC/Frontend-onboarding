@@ -13,6 +13,7 @@ import StatusTag from "../components/StatusTag";
 import { errorText, formatBytes, formatDateTime, loadErrorText } from "../format";
 import {
   ANSWER_SET_STATUSES,
+  folderName,
   FORWARD_OUTCOMES,
   labelOf,
   MATCH_STATUSES,
@@ -63,8 +64,6 @@ const FORWARD_REFUSED: Record<string, string> = {
   no_address: "No email address was found in the message.",
 };
 
-/** "[Gmail]/All Mail" → "All Mail". */
-const folderName = (folder: string): string => folder.replace(/^\[Gmail\]\//, "");
 
 const AddressList = ({ addresses }: { addresses: string[] }) =>
   addresses.length ? (

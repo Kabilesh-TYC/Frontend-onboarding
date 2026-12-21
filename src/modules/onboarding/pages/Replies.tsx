@@ -10,7 +10,14 @@ import StatusTag from "../components/StatusTag";
 import ZohoSubmissionModal from "../components/ZohoSubmissionModal";
 import { useFillHeight } from "../fillHeight";
 import { errorText, formatDateTime, loadErrorText } from "../format";
-import { MATCH_STATUSES, PROCESSING_STATUSES, REPLY_KINDS, REPLY_SOURCES, ZOHO_STATUSES } from "../labels";
+import {
+  folderName,
+  MATCH_STATUSES,
+  PROCESSING_STATUSES,
+  REPLY_KINDS,
+  REPLY_SOURCES,
+  ZOHO_STATUSES,
+} from "../labels";
 import { inboxQuery, replyListQuery } from "../queries/replies";
 import type { InboxFolder, ReplyListItem, ReplySource } from "../types";
 import { useRefreshAll } from "../queryClient";
@@ -47,8 +54,6 @@ const timeAgo = (value: string): string => {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 };
 
-/** "[Gmail]/All Mail" → "All Mail". */
-const folderName = (folder: string): string => folder.replace(/^\[Gmail\]\//, "");
 
 /** One mailbox folder's last check: a green dot when it works, red with the error when it keeps failing. */
 const FolderStatus = ({ folder }: { folder: InboxFolder }) => {

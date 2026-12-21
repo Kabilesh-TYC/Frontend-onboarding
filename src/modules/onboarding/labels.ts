@@ -200,3 +200,10 @@ export const mailingStateLabel = (value: string): StatusLabel => find(MAILING_ST
 
 /** "Request" / "Reminder" for `nextSendKind`. */
 export const sendKindLabel = (kind: string | null): string => (kind ? valueLabel(kind) : "Email");
+
+/** Microsoft 365 folders read by the inbox reader (PyServices B108), by their Graph well-known names. */
+const MAILBOX_FOLDERS: Record<string, string> = { inbox: "Inbox", junkemail: "Junk Email" };
+
+/** A mailbox folder as people know it: "[Gmail]/All Mail" → "All Mail", "junkemail" → "Junk Email". */
+export const folderName = (folder: string): string =>
+  MAILBOX_FOLDERS[folder.toLowerCase()] ?? folder.replace(/^\[Gmail\]\//, "");
