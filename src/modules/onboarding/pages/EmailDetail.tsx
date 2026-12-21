@@ -67,7 +67,10 @@ const ACTION_ERRORS: Record<string, string> = {
   not_mailable: "It cannot be sent now: the airport is deleted, or its request is no longer open.",
 };
 
-/** The sender's `last_error` (jobs/sender.py and the withdraw paths) in words; the raw text is in Technical details. */
+/**
+ * The sender's `last_error` (jobs/sender.py and the withdraw paths) in words; the raw text is in Technical details.
+ * Sending errors start with `send` (any mail provider) or, on emails from before that change, `smtp`.
+ */
 const errorWords = (error: string): string => {
   if (error === "withdrawn: airport deleted") return "Withdrawn: the airport was deleted.";
   if (error === "withdrawn: airport not mailable") return "Withdrawn: the airport could not be emailed.";
@@ -75,9 +78,9 @@ const errorWords = (error: string): string => {
   if (error === "withdrawn: cycle cancelled") return "Withdrawn: its request was cancelled.";
   if (error === "withdrawn: recipient not usable") return "Withdrawn: the colleague can no longer be emailed.";
   if (error.startsWith("render_failed")) return "The email could not be built from its template.";
-  if (error.startsWith("smtp temporary")) return "The mail server was busy; it is tried again.";
-  if (error.startsWith("smtp outcome unknown")) return "The connection to the mail server was lost while sending.";
-  const code = /^smtp (\d+)/.exec(error);
+  if (/^(send|smtp) temporary/.test(error)) return "The mail server was busy; it is tried again.";
+  if (/^(send|smtp) outcome unknown/.test(error)) return "The connection to the mail server was lost while sending.";
+  const code = /^(?:send|smtp) (\d+)/.exec(error);
   if (code) return `The mail server refused it (code ${code[1]}).`;
   return "Something went wrong while sending.";
 };
