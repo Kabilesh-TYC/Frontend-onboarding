@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Input, Segmented, Select, Spin, Tag } from "antd";
+import { ChevronDown } from "lucide-react";
 import toast from "react-hot-toast";
 import pyservices from "../../../pyservices/client";
 import { errorText, isStale, loadErrorText, textOrNull } from "../format";
@@ -92,9 +93,27 @@ const MailProviderCard = () => {
   const shown = tabs.find((account) => account.provider === picked) ?? inUse ?? tabs[0];
   // Development with nothing chosen writes emails to files: nothing to warn about. Anything else not set up is.
   const notSetUp = data && data.inUse !== "file" && data.notSetUpReason;
+  // The card opens and closes from its header; closed until clicked, but open by itself while mail is not set up.
+  const [open, setOpen] = useState<boolean | null>(null);
+  const expanded = open ?? Boolean(notSetUp);
 
   return (
-    <Card size="small" title="Mail provider" className="shadow-sm">
+    <Card
+      size="small"
+      className="shadow-sm"
+      title={
+        <button
+          type="button"
+          className="flex w-full cursor-pointer items-center gap-2 text-left"
+          aria-expanded={expanded}
+          onClick={() => setOpen(!expanded)}
+        >
+          <ChevronDown size={16} className={`text-slate-500 transition-transform ${expanded ? "" : "-rotate-90"}`} />
+          Mail provider
+        </button>
+      }
+      styles={{ body: expanded ? undefined : { display: "none" } }}
+    >
       <Spin spinning={result.isPending}>
         {result.error ? (
           <Alert type="error" showIcon message={loadErrorText(result.error)} />

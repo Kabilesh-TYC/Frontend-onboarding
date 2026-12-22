@@ -26,7 +26,7 @@ export const SETTING_SECTIONS: SettingSection[] = [
   { id: "switch", title: "Sending emails" },
   { id: "window", title: "When emails are sent" },
   { id: "limits", title: "How many emails are sent" },
-  { id: "cycles", title: "Requests to airports" },
+  { id: "cycles", title: "Re-validation" },
   { id: "reminders", title: "Reminders" },
   { id: "inbox", title: "Mailbox and bounced emails" },
   { id: "ai", title: "Reading replies with AI" },
