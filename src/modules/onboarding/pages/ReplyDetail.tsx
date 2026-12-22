@@ -64,7 +64,6 @@ const FORWARD_REFUSED: Record<string, string> = {
   no_address: "No email address was found in the message.",
 };
 
-
 const AddressList = ({ addresses }: { addresses: string[] }) =>
   addresses.length ? (
     <span className="block">

@@ -54,7 +54,6 @@ const timeAgo = (value: string): string => {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 };
 
-
 /** One mailbox folder's last check: a green dot when it works, red with the error when it keeps failing. */
 const FolderStatus = ({ folder }: { folder: InboxFolder }) => {
   const failing = folder.consecutiveFailures > 0;
