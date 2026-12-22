@@ -22,6 +22,7 @@ const JOB_LABELS: Record<string, string> = {
   bank_validation: "Bank account checks",
   retention_cleanup: "Data clean-up",
   reencryption: "Re-encryption",
+  mail_check: "Mail connection test",
 };
 
 /** What each worker job does, shown on hover. */
@@ -32,6 +33,7 @@ const JOB_HELP: Record<string, string> = {
   bank_validation: "Every minute while checks wait: checks the bank accounts in answers (IFSC, then the verification service if set).",
   retention_cleanup: "Daily from 2 am: deletes email contents, uploads and logs past their keep-until date; anything under review is kept.",
   reencryption: "Only when started by hand: re-encrypts stored secrets with the current key after a key change.",
+  mail_check: "When Test connection is pressed in Settings: signs in to the mail account and opens its folders, sending nothing.",
 };
 
 const JOB_STATUS_COLORS: Record<string, string> = { succeeded: "green", failed: "red", running: "blue" };

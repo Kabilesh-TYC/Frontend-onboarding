@@ -1,11 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Alert, Input, Modal, Select, Space, Tooltip } from "antd";
-import { Info } from "lucide-react";
+import { Alert, Input, Modal, Select, Space } from "antd";
 import pyservices from "../../../pyservices/client";
 import { errorBody, errorText, textOrNull } from "../format";
 import type { Airport, AirportCreateBody, Option } from "../types";
 import ToggleSwitch from "./ToggleSwitch";
+import FormField from "./FormField";
 
 interface AirportCreateModalProps {
   operatorTypes: Option[];
@@ -24,32 +24,6 @@ const CONFLICT_MESSAGES: Record<string, string> = {
   icao_exists: "An airport with this ICAO code already exists.",
   iata_exists: "Another airport (possibly a deleted one) already has this IATA code.",
 };
-
-/** A form field's label: a red asterisk when the field is required, and an info icon with a tooltip for a hint. */
-const Field = ({
-  label,
-  required,
-  hint,
-  children,
-}: {
-  label: string;
-  required?: boolean;
-  hint?: string;
-  children: ReactNode;
-}) => (
-  <label className="block text-sm">
-    <span className="inline-flex items-center gap-1">
-      {label}
-      {required && <span className="text-red-500">*</span>}
-      {hint && (
-        <Tooltip title={hint}>
-          <Info size={14} className="text-slate-400" />
-        </Tooltip>
-      )}
-    </span>
-    {children}
-  </label>
-);
 
 /**
  * PRD API §7.4 POST /airports (`airports.edit`, B50): the airport fields only — no `recipients`, no `mailing`, so
@@ -132,39 +106,39 @@ const AirportCreateModal = ({ operatorTypes, onClose }: AirportCreateModalProps)
     >
       <Space direction="vertical" className="w-full">
         <div className="grid gap-2 md:grid-cols-2">
-          <Field label="ICAO code" required>
+          <FormField label="ICAO code" required>
             <Input
               maxLength={4}
               value={icaoCode}
               status={icao !== "" && !ICAO.test(icao) ? "error" : undefined}
               onChange={(event) => setIcaoCode(event.target.value.toUpperCase())}
             />
-          </Field>
-          <Field label="IATA code" hint="Optional. Once set, it cannot be changed.">
+          </FormField>
+          <FormField label="IATA code" hint="Optional. Once set, it cannot be changed.">
             <Input
               maxLength={3}
               value={iataCode}
               status={iata !== "" && !IATA.test(iata) ? "error" : undefined}
               onChange={(event) => setIataCode(event.target.value.toUpperCase())}
             />
-          </Field>
+          </FormField>
         </div>
-        <Field label="Name" required>
+        <FormField label="Name" required>
           <Input maxLength={200} value={name} onChange={(event) => setName(event.target.value)} />
-        </Field>
-        <Field label="Operator name" required>
+        </FormField>
+        <FormField label="Operator name" required>
           <Input maxLength={255} value={operatorName} onChange={(event) => setOperatorName(event.target.value)} />
-        </Field>
-        <Field label="Operator type" required>
+        </FormField>
+        <FormField label="Operator type" required>
           <Select className="w-full" value={operatorType} options={operatorTypes} onChange={setOperatorType} />
-        </Field>
+        </FormField>
         <div className="grid gap-2 md:grid-cols-2">
-          <Field label="State" required>
+          <FormField label="State" required>
             <Input maxLength={100} value={state} onChange={(event) => setState(event.target.value)} />
-          </Field>
-          <Field label="City" required>
+          </FormField>
+          <FormField label="City" required>
             <Input maxLength={150} value={city} onChange={(event) => setCity(event.target.value)} />
-          </Field>
+          </FormField>
         </div>
         <div className="flex flex-wrap gap-6 text-sm">
           <span className="flex items-center gap-2">
@@ -175,14 +149,14 @@ const AirportCreateModal = ({ operatorTypes, onClose }: AirportCreateModalProps)
           </span>
         </div>
         {!emailContactable && (
-          <Field label="Why it is not contactable" required>
+          <FormField label="Why it is not contactable" required>
             <Input.TextArea
               rows={2}
               maxLength={255}
               value={notContactableReason}
               onChange={(event) => setNotContactableReason(event.target.value)}
             />
-          </Field>
+          </FormField>
         )}
         {error && <Alert type="error" showIcon message={error} />}
         {deletedAirportId && (

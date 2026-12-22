@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Input, InputNumber, Select, Spin, Tag } from "antd";
 import toast from "react-hot-toast";
 import pyservices from "../../../pyservices/client";
+import { AccessContext } from "../access";
 import ActionModal from "../components/ActionModal";
+import MailProviderCard from "../components/MailProviderCard";
 import PricesEditor, { type Prices } from "../components/PricesEditor";
 import TemplatePreviewModal, { TEMPLATE_VERSION_PREFIX } from "../components/TemplatePreviewModal";
 import { errorBody, formatDateTime, loadErrorText } from "../format";
@@ -62,10 +64,12 @@ const isPrices = (value: unknown): value is Prices => typeof value === "object" 
  * PRD API §17: the visible settings in plain words (settingLabels), in topic cards, one control per `type` of
  * GET /settings/options. Changed keys are collected and sent in one PATCH /settings with a reason (`value` or `reset`,
  * each key's lockVersion); a bar at the bottom of the screen shows them while unsaved.
+ * Superadmins also get the Mail provider card on top (PyServices B111), which saves on its own.
  */
 const Settings = () => {
   const queryClient = useQueryClient();
   const refresh = useRefreshAll();
+  const { isSuperadmin } = useContext(AccessContext);
   const [actionError, setActionError] = useState<string | null>(null);
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({}); // JSON text of unknown types
@@ -384,6 +388,7 @@ const Settings = () => {
 
       <Spin spinning={loading}>
         <div className="grid gap-4">
+          {isSuperadmin && <MailProviderCard />}
           {visible.map(({ section, options: sectionOptions }) => (
             <Card
               key={section.id}

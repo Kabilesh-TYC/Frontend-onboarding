@@ -214,12 +214,6 @@ export const SETTING_META: Record<string, SettingMeta> = {
     unit: "minutes",
     help: "How often new replies and bounced emails are fetched.",
   },
-  "inbox.folders": {
-    section: "inbox",
-    label: "Folders to read",
-    help: "Mailbox folders searched for replies and bounced emails. Gmail: [Gmail]/All Mail, [Gmail]/Spam. Microsoft 365: inbox, junkemail.",
-    placeholder: "Press Enter after each",
-  },
   "bounce.no_to_action": {
     section: "inbox",
     label: "When no main address works",

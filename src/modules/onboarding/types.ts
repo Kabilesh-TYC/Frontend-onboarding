@@ -670,6 +670,40 @@ export interface SettingOption {
   description: string;
 }
 
+// PyServices B111: the mail provider section of the Settings page (superadmins only). Secrets are never sent back.
+export type MailProvider = "gmail" | "microsoft";
+
+export interface MailAccountCheck {
+  requestedAt: DateTime | null; // set while the worker has not checked it yet
+  at: DateTime | null;
+  ok: boolean | null;
+  error: string | null;
+}
+
+export interface MailAccount {
+  provider: MailProvider;
+  address: string | null;
+  tenantId: string | null;
+  clientId: string | null;
+  folders: string[];
+  secretSet: boolean;
+  secretSetAt: DateTime | null;
+  secretSetBy: UserRef | null;
+  secretReadable: boolean | null; // false: saved with other keys, enter it again
+  complete: boolean;
+  inUse: boolean;
+  check: MailAccountCheck;
+  lockVersion: number | null; // null until first saved
+  updatedAt: DateTime | null;
+  updatedBy: UserRef | null;
+}
+
+export interface MailAccounts {
+  inUse: MailProvider | "file" | null; // null: mail is not set up
+  notSetUpReason: string | null;
+  accounts: MailAccount[];
+}
+
 // §4.8, §14
 /** B88: what the airport answered by: an email, our web form (`id` is its answer set) or Zoho Forms (a delivery). */
 export type ReplySource = "email" | "web_form" | "zoho_form";
