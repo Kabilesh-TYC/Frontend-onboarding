@@ -89,6 +89,10 @@ const START_ERRORS: Record<string, string> = {
   mailing_disabled: "Mailing is switched off in Settings.",
   daily_limit: "Today's sending limit would be passed. Try again tomorrow.",
 };
+/** After an email is queued here, how often and for how long the airport is read again until the worker has sent it. */
+const SEND_CHECK_MS = 5_000;
+const SEND_WAIT_MS = 120_000;
+
 /** The 409 codes of §9.8 send-reminder in plain words (mailing.py `send_reminder`). */
 const REMINDER_ERRORS: Record<string, string> = {
   mailing_disabled: "Mailing is switched off in Settings.",
@@ -172,7 +176,16 @@ const AirportDetail = () => {
   const airportId = id ?? "";
   // The airport and its parts, each its own cached query (queries/airports.ts). The answers and the vendors have their
   // own errors, so the rest of the page still shows when one of them fails.
-  const airportResult = useQuery({ ...airportQuery(airportId), enabled: Boolean(id) });
+  // An email was just queued here: the last send before it, until a newer one shows that the worker has sent it.
+  const [sendWait, setSendWait] = useState<{ airportId: string; lastSentAt: string | null } | null>(null);
+  const awaitingSend = (data: Airport | undefined) =>
+    sendWait !== null && data?.id === sendWait.airportId && data.mailing.lastSentAt === sendWait.lastSentAt;
+  const airportResult = useQuery({
+    ...airportQuery(airportId),
+    enabled: Boolean(id),
+    refetchInterval: (query) => (awaitingSend(query.state.data) ? SEND_CHECK_MS : false),
+  });
+  const sending = awaitingSend(airportResult.data);
   const recipientsResult = useQuery({ ...airportRecipientsQuery(airportId), enabled: Boolean(id) });
   const cyclesResult = useQuery({ ...airportCyclesQuery(airportId), enabled: Boolean(id) });
   const answerSetsResult = useQuery({ ...airportAnswerSetsQuery(airportId), enabled: Boolean(id) });
@@ -212,6 +225,16 @@ const AirportDetail = () => {
 
   const refresh = useRefreshAll();
 
+  // Gives up after SEND_WAIT_MS (the worker may be off). When the wait ends, the airport's other parts are read again.
+  useEffect(() => {
+    if (!sending) return;
+    const timer = setTimeout(() => setSendWait(null), SEND_WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+      void queryClient.invalidateQueries({ queryKey: airportKeys.detail(airportId) });
+    };
+  }, [sending, airportId, queryClient]);
+
   const openAction = (next: Action) => {
     setAction(next);
     setReason("");
@@ -238,6 +261,7 @@ const AirportDetail = () => {
         toast.success("Mailing resumed.");
       } else {
         await pyservices.post(`${base}/send-reminder`, { reason: trimmed });
+        setSendWait({ airportId: airport.id, lastSentAt: airport.mailing.lastSentAt });
         toast.success("Reminder queued.");
       }
       setAction(null);
@@ -299,6 +323,7 @@ const AirportDetail = () => {
       if (airportAction === "start") {
         const body: CycleStartBody = { reason };
         await pyservices.post<CycleStarted>(`${base}/cycles`, body);
+        setSendWait({ airportId: airport.id, lastSentAt: airport.mailing.lastSentAt });
         toast.success("Cycle started; the request email is queued.");
       } else {
         const body: ReasonAndVersionBody = { reason, lockVersion: airport.lockVersion };
@@ -403,18 +428,23 @@ const AirportDetail = () => {
   };
 
   /**
-   * §9.2 PATCH /airports/{id}/mailing with only `intervalDaysOverride` (null = the interval setting) and the optional
-   * reason, from the Mailing card's popup. A stale mailing closes the popup with a message; the page reloads either way.
+   * §9.2 PATCH /airports/{id}/mailing with one key and the optional reason, from the Mailing card's popups. A stale
+   * mailing closes the popup with a message; the page reloads either way.
    */
-  const saveInterval = async (override: number | null, reason: string, lockVersion: number) => {
+  const saveMailing = async (
+    change: { intervalDaysOverride: number | null } | { nextSendOn: string | null },
+    reason: string,
+    lockVersion: number,
+    saved: string,
+  ) => {
     if (!airport) return;
     try {
       await pyservices.patch(`/onboarding/airports/${airport.id}/mailing`, {
         lockVersion,
-        intervalDaysOverride: override,
+        ...change,
         ...(reason ? { reason } : {}),
       });
-      toast.success("Update mail interval saved.");
+      toast.success(saved);
     } catch (err) {
       if (!isStale(err)) throw err;
       toast.error(STALE_FORM_MESSAGE);
@@ -621,12 +651,18 @@ const AirportDetail = () => {
                       <MailingCard
                         airportId={airport.id}
                         mailing={mailing}
+                        sending={sending}
                         requestOpen={Boolean(airport.openCycle)}
                         canEdit={canEditMailing}
                         canSendReminder={live && can("reminders.send")}
                         autoMailingSaving={autoMailing}
                         onAutoMailingChange={setConfirmAutoMailing}
-                        onIntervalSave={saveInterval}
+                        onIntervalSave={(intervalDaysOverride, reason, lockVersion) =>
+                          saveMailing({ intervalDaysOverride }, reason, lockVersion, "Revalidation interval saved.")
+                        }
+                        onNextSendSave={(nextSendOn, reason, lockVersion) =>
+                          saveMailing({ nextSendOn }, reason, lockVersion, "Next email's day saved.")
+                        }
                         onAction={openAction}
                       />
                     </div>

@@ -26,7 +26,7 @@ export const SETTING_SECTIONS: SettingSection[] = [
   { id: "switch", title: "Sending emails" },
   { id: "window", title: "When emails are sent" },
   { id: "limits", title: "How many emails are sent" },
-  { id: "cycles", title: "Re-validation" },
+  { id: "cycles", title: "Revalidation" },
   { id: "reminders", title: "Reminders" },
   { id: "inbox", title: "Mailbox and bounced emails" },
   { id: "ai", title: "Reading replies with AI" },
@@ -185,17 +185,11 @@ export const SETTING_META: Record<string, SettingMeta> = {
   },
 
   "reminders.enabled": { section: "reminders", label: "Automatic reminders", help: "Remind airports that have not answered yet." },
-  "reminders.interval_days": {
+  "reminders.schedule_days": {
     section: "reminders",
-    label: "Remind every",
+    label: "Remind after",
     unit: DAYS,
-    help: "Counted from the last request or reminder.",
-  },
-  "reminders.max_per_cycle": {
-    section: "reminders",
-    label: "Reminders per request",
-    unit: "reminders",
-    help: "Reminders sent by hand count too.",
+    help: "Each wait is counted from the email before it.",
   },
   "reminders.after_max": {
     section: "reminders",
@@ -346,7 +340,7 @@ export const settingMeta = (option: SettingOption): SettingMeta =>
 export const choiceLabel = (meta: SettingMeta, value: string): string =>
   meta.choices?.[value] ?? WEEKDAY_LABELS[value] ?? humanize(value);
 
-/** A setting's value in words: On / Off, choice labels, "180 days", "Mon, Tue". */
+/** A setting's value in words: On / Off, choice labels, "180 days", "2, 1 days", "Mon, Tue". */
 export const settingValueText = (option: SettingOption, meta: SettingMeta, value: unknown): string => {
   if (value === null || value === undefined || value === "") return meta.nullText ?? "None";
   if (typeof value === "boolean") return value ? "On" : "Off";
@@ -359,6 +353,8 @@ export const settingValueText = (option: SettingOption, meta: SettingMeta, value
     return unit ? `${value} ${unit}` : String(value);
   }
   if (typeof value === "string") return option.choices || option.type === "weekdays" ? choiceLabel(meta, value) : value;
+  if (option.type === "int_list" && Array.isArray(value))
+    return value.length ? `${value.join(", ")} ${meta.unit ?? ""}`.trim() : "No reminders";
   if (Array.isArray(value)) {
     if (!value.length) return "None";
     return value.map((item) => (option.choices || option.type === "weekdays" ? choiceLabel(meta, String(item)) : String(item))).join(", ");

@@ -106,6 +106,9 @@ export interface AirportMailing {
   pauseSource: "admin" | "system" | null;
   nextSendDueAt: DateTime | null;
   nextSendKind: string | null;
+  nextSendManual: boolean; // the day was picked by a person (PyServices B114)
+  sendingDays: string[]; // "mon" … "sun"
+  daysOff: string[]; // YYYY-MM-DD
   lastSentAt: DateTime | null;
   state: string;
   blockers: Blocker[];
@@ -665,6 +668,7 @@ export interface SettingOption {
   min?: number;
   max?: number;
   choices?: string[];
+  maxItems?: number; // int_list: most entries
   nullable: boolean;
   group: string;
   description: string;

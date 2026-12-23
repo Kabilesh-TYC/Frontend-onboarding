@@ -38,10 +38,25 @@ export const LinkPanel = ({ children }: { children: ReactNode }) => (
 );
 
 /**
- * One row of a LinkPanel: an icon, a caption over its value, and (with `to`) an action at the right that opens it. Every
- * row has the same two-line shape, so the panels at the foot of side-by-side cards match.
+ * One row of a LinkPanel: an icon, a caption over its value, and at the right either an action that opens it (with `to`)
+ * or a `control` that changes it (a button or a switch). Every row has the same two-line shape, so the panels at the foot
+ * of side-by-side cards match.
  */
-export const LinkRow = ({ to, icon: Icon, caption, value, action }: { to?: string; icon: LucideIcon; caption: string; value: ReactNode; action?: string }) => {
+export const LinkRow = ({
+  to,
+  icon: Icon,
+  caption,
+  value,
+  action,
+  control,
+}: {
+  to?: string;
+  icon: LucideIcon;
+  caption: string;
+  value: ReactNode;
+  action?: string;
+  control?: ReactNode;
+}) => {
   const body = (
     <>
       <span className="flex min-w-0 items-center gap-2.5">
@@ -56,6 +71,7 @@ export const LinkRow = ({ to, icon: Icon, caption, value, action }: { to?: strin
           {action} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </span>
       )}
+      {control && <span className="shrink-0">{control}</span>}
     </>
   );
   const row = "flex items-center justify-between gap-3 px-3 py-2.5";

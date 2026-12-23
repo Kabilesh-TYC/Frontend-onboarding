@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { Fragment, useContext, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Input, InputNumber, Select, Spin, Tag } from "antd";
 import toast from "react-hot-toast";
@@ -7,6 +7,7 @@ import { AccessContext } from "../access";
 import ActionModal from "../components/ActionModal";
 import MailProviderCard from "../components/MailProviderCard";
 import PricesEditor, { type Prices } from "../components/PricesEditor";
+import ReminderScheduleEditor, { ReminderCount } from "../components/ReminderScheduleEditor";
 import TemplatePreviewModal, { TEMPLATE_VERSION_PREFIX } from "../components/TemplatePreviewModal";
 import { errorBody, formatDateTime, loadErrorText } from "../format";
 import { settingOptionsQuery, settingsKeys, settingsQuery } from "../queries/settings";
@@ -59,6 +60,35 @@ const rank = (key: string): number => (KEY_ORDER.includes(key) ? KEY_ORDER.index
 const asList = (value: unknown): string[] => (Array.isArray(value) ? value.map((item) => String(item)) : []);
 
 const isPrices = (value: unknown): value is Prices => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isNumberList = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "number");
+
+/** One row of a card: the name and help on the left, the control on the right (below them when `wide`). */
+const SettingRow = ({
+  label,
+  help,
+  note,
+  wide = false,
+  children,
+}: {
+  label: string;
+  help: string;
+  note?: ReactNode;
+  wide?: boolean;
+  children: ReactNode;
+}) => (
+  <div
+    className={`grid gap-x-8 gap-y-2 py-4 first:pt-1 last:pb-1 ${wide ? "" : "md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-center"}`}
+  >
+    <div className="min-w-0">
+      <div className="font-medium text-slate-800">{label}</div>
+      <div className="text-sm text-slate-500">{help}</div>
+      {note && <div className="mt-1 text-xs text-slate-400">{note}</div>}
+    </div>
+    <div className="min-w-0">{children}</div>
+  </div>
+);
 
 /**
  * PRD API §17: the visible settings in plain words (settingLabels), in topic cards, one control per `type` of
@@ -262,6 +292,16 @@ const Settings = () => {
             onChange={(next: string[]) => setValue(key, next)}
           />
         );
+      case "int_list":
+        return (
+          <ReminderScheduleEditor
+            value={isNumberList(value) ? value : []}
+            min={option.min}
+            max={option.max}
+            disabled={disabled}
+            onChange={(next) => setValue(key, next)}
+          />
+        );
       case "prices":
       default:
         if (type === "prices" && isPrices(value))
@@ -347,35 +387,37 @@ const Settings = () => {
       </>
     );
 
+    const note =
+      item && !item.isDefault ? (
+        <>
+          Changed {formatDateTime(item.updatedAt)}
+          {item.updatedBy?.name ? ` by ${item.updatedBy.name}` : ""}. Default: {settingValueText(option, meta, option.default)}
+        </>
+      ) : (
+        "Default"
+      );
+
     return (
-      <div
-        key={option.key}
-        className={`grid gap-x-8 gap-y-2 py-4 first:pt-1 last:pb-1 ${wide ? "" : "md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-center"}`}
-      >
-        <div className="min-w-0">
-          <div className="font-medium text-slate-800">{meta.label}</div>
-          <div className="text-sm text-slate-500">{meta.help}</div>
-          <div className="mt-1 text-xs text-slate-400">
-            {item && !item.isDefault ? (
-              <>
-                Changed {formatDateTime(item.updatedAt)}
-                {item.updatedBy?.name ? ` by ${item.updatedBy.name}` : ""}. Default:{" "}
-                {settingValueText(option, meta, option.default)}
-              </>
-            ) : (
-              "Default"
-            )}
-          </div>
-        </div>
-        <div className="min-w-0">
+      <Fragment key={option.key}>
+        {option.type === "int_list" && isNumberList(value) && (
+          <SettingRow label="Reminders per request" help="Reminders sent by hand count too.">
+            <ReminderCount
+              value={value}
+              max={option.maxItems}
+              disabled={edit?.kind === "reset"}
+              onChange={(next) => setValue(option.key, next)}
+            />
+          </SettingRow>
+        )}
+        <SettingRow label={meta.label} help={meta.help} note={note} wide={wide}>
           <div className="flex flex-wrap items-center gap-2">
             {control(option, meta, value, edit?.kind === "reset")}
             {!wide && actions}
           </div>
           {wide && <div className="mt-2 flex flex-wrap items-center gap-2">{actions}</div>}
           {message && <div className="mt-1 text-xs text-red-600">{message}</div>}
-        </div>
-      </div>
+        </SettingRow>
+      </Fragment>
     );
   };
 

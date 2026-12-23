@@ -17,6 +17,13 @@ export const SOURCE_HEADLINES: Record<string, string> = {
   access: "Viewed or exported",
 };
 
+/** Settings that no longer exist (PyServices B111, B113), still named in old history. */
+const REMOVED_SETTINGS: Record<string, string> = {
+  "inbox.folders": "Folders to read",
+  "reminders.interval_days": "Remind every",
+  "reminders.max_per_cycle": "Reminders per request",
+};
+
 /** Field names whose plain words are not their key in words. */
 const FIELD_LABELS: Record<string, string> = {
   auto_mailing_enabled: "Automatic mailing",
@@ -93,7 +100,8 @@ export const keyWords = (key: string): string => {
  */
 export const historyFieldLabel = (field: string | null, meta: Meta | null): string => {
   if (!field) return "—";
-  if (SETTING_META[field]) return SETTING_META[field].label;
+  const setting = SETTING_META[field]?.label ?? REMOVED_SETTINGS[field];
+  if (setting) return setting;
   const name = field.split(".").pop() ?? field;
   return meta?.answerKeys.find((item) => item.key === name)?.label ?? FIELD_LABELS[name] ?? keyWords(name);
 };
