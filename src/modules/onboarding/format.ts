@@ -1,4 +1,5 @@
 import { isAxiosError } from "axios";
+import { historyFieldLabel } from "./historyLabels";
 import type { AnswerValue, ApiErrorBody, Contact } from "./types";
 
 const dateTimeFormat = new Intl.DateTimeFormat("en-IN", {
@@ -95,18 +96,38 @@ export const loadErrorText = (...errors: unknown[]): string | null => {
   return error ? errorText(error) : null;
 };
 
-/** One line for a message: "<message> (<code>)" plus 422 field details. Bodies never carry secrets (§3.3). */
+/** The API's messages that say only that something is wrong; what is wrong is then in the details (§3.3). */
+const GENERIC_MESSAGES = ["The request is invalid.", "The settings are invalid."];
+
+/** A detail's field in words: "rows.0.bank.accountNumber" → "Account number", as History names it. */
+const fieldLabel = (path: string): string =>
+  historyFieldLabel(
+    path
+      .split(".")
+      .filter((part) => !/^\d+$/.test(part))
+      .join(".")
+      .replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`),
+    null,
+  );
+
+/**
+ * An error as one line for people: the API's message, or its details when the message says nothing. Never the error code
+ * or a field's name in the API; callers that act on a code read `errorBody`.
+ */
 export const errorText = (error: unknown): string => {
   const body = errorBody(error);
   if (!body) {
-    return isAxiosError(error) && !error.response ? "PyServices could not be reached." : "The request failed.";
+    return isAxiosError(error) && !error.response
+      ? "The server could not be reached. Try again in a moment."
+      : "Something went wrong. Try again.";
   }
   const text = body.message ?? body.error;
-  const code = body.code ? ` (${body.code})` : "";
-  const fields = (body.details ?? [])
-    .filter((detail) => typeof detail.field === "string")
-    .map((detail) => `${detail.field}: ${String(detail.message ?? "")}`);
-  return fields.length ? `${text}${code} — ${fields.join("; ")}` : `${text}${code}`;
+  if (!GENERIC_MESSAGES.includes(text)) return text;
+  const details = (body.details ?? []).filter((detail) => typeof detail.message === "string");
+  if (!details.length) return "Some of the values are not valid. Check them and try again.";
+  return details
+    .map((detail) => (typeof detail.field === "string" ? `${fieldLabel(detail.field)}: ${detail.message}` : String(detail.message)))
+    .join("; ");
 };
 
 /** A 409 `stale`: the record changed since the form opened (§3.4). */

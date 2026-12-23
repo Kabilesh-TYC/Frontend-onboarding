@@ -19,9 +19,16 @@ const later = (a: Dayjs, b: Dayjs) => (a.isAfter(b) ? a : b);
 const isSendingDay = (mailing: AirportMailing, date: Dayjs) =>
   mailing.sendingDays.includes(WEEKDAYS[(date.day() + 6) % 7]) && !mailing.daysOff.includes(asDay(date));
 
-/** The day an email due on `date` goes out: that day, or today when it has passed, or the next day with sending. */
+/** The first day an email can still go out: today, or later when today's sending is over (its blocker says until when). */
+const firstDay = (mailing: AirportMailing) => {
+  const opens = mailing.blockers.find((blocker) => blocker.code === "outside_window")?.until;
+  const today = dayjs().startOf("day");
+  return opens ? later(today, dayjs(opens).startOf("day")) : today;
+};
+
+/** The day an email due on `date` goes out: that day, or the first one possible when it has passed, or the next day with sending. */
 const sendingDay = (mailing: AirportMailing, date: Dayjs) => {
-  let day = later(date.startOf("day"), dayjs().startOf("day"));
+  let day = later(date.startOf("day"), firstDay(mailing));
   // Each day off moves it by one day at most, and every week has a sending day.
   for (let tries = mailing.daysOff.length + 7; tries > 0 && !isSendingDay(mailing, day); tries -= 1) day = day.add(1, "day");
   return day;
@@ -107,6 +114,7 @@ const NextEmailModal = ({
     />
   );
   const today = dayjs();
+  const first = firstDay(opened);
 
   return (
     <ActionModal
@@ -132,7 +140,7 @@ const NextEmailModal = ({
                 {picker(
                   "Day of the next email",
                   day ? dayjs(day) : null,
-                  today,
+                  first,
                   today.add(MAX_DAYS_AHEAD, "day"),
                   (date) => setDay(asDay(date)),
                   day === null,
@@ -175,7 +183,7 @@ const NextEmailModal = ({
                 {picker(
                   `Date of reminder ${index + 1}`,
                   date,
-                  later(from.add(1, "day"), today),
+                  later(from.add(1, "day"), first),
                   custom ? from.add(MAX_WAIT_DAYS, "day") : today.add(MAX_DAYS_AHEAD, "day"),
                   (picked) => pickRow(index, from, picked),
                 )}

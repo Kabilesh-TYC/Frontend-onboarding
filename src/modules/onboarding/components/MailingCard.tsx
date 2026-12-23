@@ -41,6 +41,13 @@ const REMINDER_BLOCKS: Record<string, string> = {
   mailing_disabled: "Mailing is switched off in Settings.",
 };
 
+/** Blockers that clear by themselves; worth a mention only when the next email is due before they do. */
+const PASSING_BLOCKS = ["outside_window", "blackout_date", "daily_limit_reached"];
+
+const holdsBack = (blocker: AirportMailing["blockers"][number], nextDueAt: string | null) =>
+  !PASSING_BLOCKS.includes(blocker.code) ||
+  (nextDueAt !== null && blocker.until !== null && Date.parse(nextDueAt) < Date.parse(blocker.until));
+
 /**
  * The airport's mailing: the next email first (its day and the reminders can be changed), with what holds mailing back (and a pause) right
  * under it, then one list at the foot: automatic mailing and when the revalidation request goes out (the switch after a
@@ -63,6 +70,7 @@ const MailingCard = ({
   const [changingNext, setChangingNext] = useState(false);
   const autoOn = autoMailingSaving ?? mailing.autoMailingEnabled;
   const planned = Boolean(mailing.nextSendDueAt);
+  const blockers = mailing.blockers.filter((blocker) => holdsBack(blocker, mailing.nextSendDueAt));
   const pause = mailing.pauseCode ? labelOf(PAUSE_CODES, mailing.pauseCode) : null;
   const reminderBlock = mailing.blockers.map((blocker) => REMINDER_BLOCKS[blocker.code]).find(Boolean) ?? null;
   return (
@@ -115,10 +123,10 @@ const MailingCard = ({
           </div>
           {!sending && canEdit && <ChangeButton label="Change the next email and the reminders" onClick={() => setChangingNext(true)} />}
         </div>
-        {!sending && mailing.blockers.length > 0 && (
+        {!sending && blockers.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200 px-3 py-2 text-xs">
             <span className="text-slate-500">Not sending because</span>
-            {mailing.blockers.map((blocker) => {
+            {blockers.map((blocker) => {
               const label = labelOf(BLOCKERS, blocker.code);
               return (
                 <Chip key={blocker.code} tone={tagTone(label.color)}>
