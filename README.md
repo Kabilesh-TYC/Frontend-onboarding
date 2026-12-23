@@ -2,8 +2,8 @@
 
 The airport onboarding app as a standalone frontend. The onboarding pages are the same module that runs inside
 SimplyFly's frontend (`Frontend/src/modules/onboarding`), copied here so it can run on its own domain with its own
-sign-in. Its backend is PyServices (the onboarding API); sign-in goes to Node today and to PyServices later, both with
-the same contract.
+sign-in. Its backend is PyServices (the onboarding API); sign-in goes to PyServices' own
+login by default, or to SimplyFly's Node backend, both with the same contract.
 
 ## Run locally
 
@@ -13,7 +13,8 @@ cp .env.example .env   # then fill in VITE_API_SECRET_KEY
 npm run dev            # http://localhost:5174
 ```
 
-The login backend (Node on port 3100 today) and PyServices (port 8080) must be running. Sign in with an admin or
+PyServices (port 8080) must be running with `AUTH_SOURCE=local`. To sign in through Node instead, set `VITE_API_URL` to
+Node's address (port 3100) and `AUTH_SOURCE=node` in PyServices. Sign in with an admin or
 superadmin account; other accounts are turned away.
 
 Other commands: `npm run build` (type check and production build), `npm run lint`, `npm run preview`.
@@ -22,7 +23,7 @@ Other commands: `npm run build` (type check and production build), `npm run lint
 
 | Variable | Meaning |
 |---|---|
-| `VITE_API_URL` | The login backend: `/user/login`, `/user/profile`, `/user/logout`, `/auth/refresh-token` |
+| `VITE_API_URL` | The login backend, PyServices' `/api/v1/accounts` or Node: `/user/login`, `/user/profile`, `/user/logout`, `/auth/refresh-token` |
 | `VITE_PYSERVICES_URL` | The PyServices API, including `/api/v1` |
 | `VITE_API_SECRET_KEY` | Must equal the login backend's `API_SECRET_KEY` (encrypted login responses) |
 | `VITE_NODE_ENV` | `production` turns `console.*` off |
