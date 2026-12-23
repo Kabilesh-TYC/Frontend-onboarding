@@ -4,11 +4,11 @@ import { Button, Card, DatePicker, InputNumber, Radio, Space, Tooltip } from "an
 import { CalendarClock, CalendarOff, Mail, PauseCircle, Repeat, Send } from "lucide-react";
 import { formatDate, formatDateTime } from "../format";
 import { BLOCKERS, labelOf, PAUSE_CODES, sendKindLabel } from "../labels";
-import { WEEKDAYS } from "../settingLabels";
 import type { AirportMailing } from "../types";
 import { CARD_BODY, tagTone, TONES } from "../tones";
 import ActionModal from "./ActionModal";
 import { Chip, LinkPanel, LinkRow } from "./CardBits";
+import NextEmailModal, { type NextEmailChange } from "./NextEmailModal";
 import ToggleSwitch from "./ToggleSwitch";
 
 interface MailingCardProps {
@@ -27,8 +27,8 @@ interface MailingCardProps {
   onAutoMailingChange: (checked: boolean) => void;
   /** Saves a new revalidation interval (days, or null for the default from Settings) with the optional reason. */
   onIntervalSave: (override: number | null, reason: string, lockVersion: number) => Promise<void>;
-  /** Saves the picked day of the next email (YYYY-MM-DD, or null for automatic) with the optional reason. */
-  onNextSendSave: (day: string | null, reason: string, lockVersion: number) => Promise<void>;
+  /** Saves the next email's day and the airport's reminders (only what changed) with the optional reason. */
+  onNextEmailSave: (change: NextEmailChange, reason: string, lockVersion: number) => Promise<void>;
   onAction: (action: "pause" | "resume" | "reminder") => void;
 }
 
@@ -39,11 +39,10 @@ interface MailingCardProps {
 const REMINDER_BLOCKS: Record<string, string> = {
   no_to_recipient: "No working To address: the last one bounced or was removed. Fix it under Recipients first.",
   mailing_disabled: "Mailing is switched off in Settings.",
-  max_reminders_reached: "All reminders for this request have been sent.",
 };
 
 /**
- * The airport's mailing: the next email first (its day can be picked), with what holds mailing back (and a pause) right
+ * The airport's mailing: the next email first (its day and the reminders can be changed), with what holds mailing back (and a pause) right
  * under it, then one list at the foot: automatic mailing and when the revalidation request goes out (the switch after a
  * confirmation, the interval in a popup; both with an optional reason), and the airport's emails with the last send.
  * Every value is at the left and what changes or opens it at the right.
@@ -58,10 +57,10 @@ const MailingCard = ({
   autoMailingSaving,
   onAutoMailingChange,
   onIntervalSave,
-  onNextSendSave,
+  onNextEmailSave,
   onAction,
 }: MailingCardProps) => {
-  const [pickingDay, setPickingDay] = useState(false);
+  const [changingNext, setChangingNext] = useState(false);
   const autoOn = autoMailingSaving ?? mailing.autoMailingEnabled;
   const planned = Boolean(mailing.nextSendDueAt);
   const pause = mailing.pauseCode ? labelOf(PAUSE_CODES, mailing.pauseCode) : null;
@@ -114,7 +113,7 @@ const MailingCard = ({
               {!sending && mailing.nextSendManual && <span className="text-xs font-normal opacity-80">set by hand</span>}
             </div>
           </div>
-          {planned && !sending && canEdit && <ChangeButton label="Change the day of the next email" onClick={() => setPickingDay(true)} />}
+          {!sending && canEdit && <ChangeButton label="Change the next email and the reminders" onClick={() => setChangingNext(true)} />}
         </div>
         {!sending && mailing.blockers.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200 px-3 py-2 text-xs">
@@ -131,7 +130,7 @@ const MailingCard = ({
           </div>
         )}
       </div>
-      {pickingDay && <NextSendModal mailing={mailing} onSave={onNextSendSave} onClose={() => setPickingDay(false)} />}
+      {changingNext && <NextEmailModal mailing={mailing} onSave={onNextEmailSave} onClose={() => setChangingNext(false)} />}
       {pause && (
         <div className={`mt-2 flex items-start gap-2 rounded-lg px-3 py-2 text-xs ring-1 ${TONES[tagTone(pause.color)]}`}>
           <PauseCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -194,67 +193,6 @@ const ChangeButton = ({ label, onClick }: { label: string; onClick: () => void }
     Change
   </Button>
 );
-
-/** The furthest day that can be picked, in days from today (as the API). */
-const MAX_DAYS_AHEAD = 730;
-
-/**
- * The popup behind the next email's Change button (PyServices B114): automatic, or a day from the calendar, for this one email.
- * Days on which nothing is sent cannot be picked; the email goes out when sending starts that day.
- */
-const NextSendModal = ({
-  mailing,
-  onSave,
-  onClose,
-}: {
-  mailing: AirportMailing;
-  onSave: (day: string | null, reason: string, lockVersion: number) => Promise<void>;
-  onClose: () => void;
-}) => {
-  const [openedVersion] = useState(mailing.lockVersion); // saved against the mailing as it was when the popup opened
-  const saved = mailing.nextSendManual ? dayjs(mailing.nextSendDueAt).format("YYYY-MM-DD") : null;
-  const [picking, setPicking] = useState(true);
-  const [day, setDay] = useState<string | null>(saved);
-  const next = picking ? day : null;
-  const kind = sendKindLabel(mailing.nextSendKind).toLowerCase();
-
-  return (
-    <ActionModal
-      title="Next email"
-      reason="optional"
-      okDisabled={next === saved || (picking && !day)}
-      onSubmit={(reason) => onSave(next, reason, openedVersion)}
-      onClose={onClose}
-    >
-      <div className="text-sm text-slate-600">When should the next {kind} go out?</div>
-      <Radio.Group value={picking} onChange={(event) => setPicking(event.target.value)} className="!flex flex-col gap-2.5">
-        <Radio value={false}>Automatic, from Settings</Radio>
-        <Radio value={true}>
-          <span className="inline-flex items-center gap-2">
-            On
-            <DatePicker
-              format="D MMM YYYY"
-              allowClear={false}
-              value={picking && day ? dayjs(day) : null}
-              disabled={!picking}
-              disabledDate={(date) =>
-                date.isBefore(dayjs(), "day") ||
-                date.isAfter(dayjs().add(MAX_DAYS_AHEAD, "day"), "day") ||
-                !mailing.sendingDays.includes(WEEKDAYS[(date.day() + 6) % 7]) ||
-                mailing.daysOff.includes(date.format("YYYY-MM-DD"))
-              }
-              onChange={(date) => date && setDay(date.format("YYYY-MM-DD"))}
-              aria-label="Day of the next email"
-            />
-          </span>
-        </Radio>
-      </Radio.Group>
-      <div className="text-xs text-slate-500">
-        For this {kind} only. It goes out when sending starts that day; later emails are automatic again.
-      </div>
-    </ActionModal>
-  );
-};
 
 type IntervalMode = "default" | "days" | "date";
 

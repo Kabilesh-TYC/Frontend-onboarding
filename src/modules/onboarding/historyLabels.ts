@@ -28,6 +28,7 @@ const REMOVED_SETTINGS: Record<string, string> = {
 const FIELD_LABELS: Record<string, string> = {
   auto_mailing_enabled: "Automatic mailing",
   interval_days_override: "Own interval (days)",
+  reminder_days_override: "Own reminders (days)",
   paused_until: "Paused until",
   pause_code: "Pause reason",
   pause_reason: "Pause note",

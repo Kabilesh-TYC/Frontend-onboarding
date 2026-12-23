@@ -85,6 +85,8 @@ const valueText = (value: unknown, field: string | null, meta: Meta | null): str
     if (label) return label;
     if (CODE.test(value)) return valueLabel(value);
   }
+  // An empty list of reminders means none are sent, unlike "—" (an airport without its own list).
+  if (Array.isArray(value) && !value.length && /reminder/.test(field ?? "")) return "No reminders";
   return formatPlain(value);
 };
 

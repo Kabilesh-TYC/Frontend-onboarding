@@ -45,6 +45,7 @@ import type {
   CycleStarted,
   DoNotContactBody,
   MailRoleChangeBody,
+  MailingUpdateBody,
   ReasonAndVersionBody,
   Recipient,
   RecipientCreated,
@@ -99,7 +100,6 @@ const REMINDER_ERRORS: Record<string, string> = {
   paused: "Mailing of this airport is paused. Resume it first.",
   no_open_cycle: "There is no request waiting for an answer, so there is nothing to remind about.",
   already_queued: "An email for this request is already waiting to go out.",
-  max_reminders: "All reminders for this request have already been sent.",
   no_to_recipient: "No working To address: the last one bounced or was removed. Fix it under Recipients first.",
   daily_limit: "Today's sending limit would be passed. Try again tomorrow.",
   company_details_missing: "SimplyFly's company details are missing in Settings, so the email can't be built.",
@@ -428,11 +428,11 @@ const AirportDetail = () => {
   };
 
   /**
-   * §9.2 PATCH /airports/{id}/mailing with one key and the optional reason, from the Mailing card's popups. A stale
+   * §9.2 PATCH /airports/{id}/mailing with what changed and the optional reason, from the Mailing card's popups. A stale
    * mailing closes the popup with a message; the page reloads either way.
    */
   const saveMailing = async (
-    change: { intervalDaysOverride: number | null } | { nextSendOn: string | null },
+    change: Omit<MailingUpdateBody, "lockVersion" | "reason">,
     reason: string,
     lockVersion: number,
     saved: string,
@@ -660,9 +660,7 @@ const AirportDetail = () => {
                         onIntervalSave={(intervalDaysOverride, reason, lockVersion) =>
                           saveMailing({ intervalDaysOverride }, reason, lockVersion, "Revalidation interval saved.")
                         }
-                        onNextSendSave={(nextSendOn, reason, lockVersion) =>
-                          saveMailing({ nextSendOn }, reason, lockVersion, "Next email's day saved.")
-                        }
+                        onNextEmailSave={(change, reason, lockVersion) => saveMailing(change, reason, lockVersion, "Saved.")}
                         onAction={openAction}
                       />
                     </div>
@@ -941,6 +939,13 @@ const AirportDetail = () => {
         destroyOnHidden
       >
         <Space direction="vertical" className="w-full">
+          {action === "reminder" && mailing?.blockers.some((blocker) => blocker.code === "max_reminders_reached") && (
+            <Alert
+              type="warning"
+              showIcon
+              message="No automatic reminders are left for this request. This sends one more now; without an answer, the request closes 7 days after it."
+            />
+          )}
           {action === "pause" && (
             <label className="block text-sm">
               <span className="mb-1 block font-medium text-slate-700">Until (optional; empty = until resumed)</span>

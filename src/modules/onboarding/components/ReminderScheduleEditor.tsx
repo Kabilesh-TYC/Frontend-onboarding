@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { InputNumber } from "antd";
 
 /** Days of the first reminder added to an empty list. */
@@ -58,39 +58,53 @@ export const ReminderCount = ({
   );
 };
 
-/** The `reminders.schedule_days` setting: one days box per reminder. */
+/**
+ * A list of reminder waits, of the `reminders.schedule_days` setting or an airport's own: one days box per reminder. On
+ * the airport page `extra` adds to each row, and the reminders already sent (`sentLabels`) are text.
+ */
 const ReminderScheduleEditor = ({
   value,
   min,
   max,
   disabled,
   onChange,
+  sentLabels = [],
+  extra,
 }: {
   value: number[];
   min?: number;
   max?: number;
   disabled: boolean;
   onChange: (next: number[]) => void;
+  sentLabels?: string[];
+  extra?: (index: number) => ReactNode;
 }) => {
   if (!value.length) return <span className="text-sm text-slate-500">No reminders are sent.</span>;
   return (
     <div className="grid gap-2">
       {value.map((days, index) => (
-        <label key={index} className="flex items-center gap-3">
-          <span className="w-24 text-sm text-slate-600">Reminder {index + 1}</span>
-          <InputNumber
-            style={{ width: 160 }}
-            value={days}
-            min={min}
-            max={max}
-            precision={0}
-            addonAfter="days"
-            disabled={disabled}
-            onChange={(next) => {
-              if (next !== null) onChange(value.map((other, position) => (position === index ? next : other)));
-            }}
-          />
-        </label>
+        <div key={index} className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-3">
+            <span className="w-24 text-sm text-slate-600">Reminder {index + 1}</span>
+            {index < sentLabels.length ? (
+              <span className="text-sm text-slate-500">{sentLabels[index]}</span>
+            ) : (
+              <InputNumber
+                style={{ width: 160 }}
+                value={days}
+                min={min}
+                max={max}
+                precision={0}
+                addonAfter="days"
+                disabled={disabled}
+                onChange={(next) => {
+                  if (next !== null) onChange(value.map((other, position) => (position === index ? next : other)));
+                }}
+              />
+            )}
+          </label>
+          {extra?.(index)}
+        </div>
       ))}
     </div>
   );

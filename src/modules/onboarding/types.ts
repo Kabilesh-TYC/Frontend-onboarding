@@ -100,6 +100,10 @@ export interface AirportMailing {
   autoMailingEnabled: boolean;
   intervalDaysOverride: number | null;
   effectiveIntervalDays: number;
+  reminderDaysOverride: number[] | null; // the airport's own reminders (PyServices B116); null = the default
+  reminderDaysDefault: number[];
+  remindersSentAt: (DateTime | null)[]; // of the request awaiting an answer; null = not sent
+  remindersCountFrom: DateTime | null; // what the next reminder's days count from
   pausedUntil: DateTime | null;
   pauseCode: string | null;
   pauseReason: string | null;
@@ -255,6 +259,8 @@ export interface CycleStarted {
 export interface MailingUpdateBody {
   autoMailingEnabled?: boolean;
   intervalDaysOverride?: number | null; // null = use the setting
+  reminderDaysOverride?: number[] | null; // null = use the setting
+  nextSendOn?: string | null; // YYYY-MM-DD; null = automatic
   lockVersion: number;
   reason?: string | null;
 }
