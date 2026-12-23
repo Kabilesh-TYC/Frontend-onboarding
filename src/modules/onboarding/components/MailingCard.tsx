@@ -3,7 +3,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import { Button, Card, DatePicker, InputNumber, Radio, Space, Tooltip } from "antd";
 import { CalendarClock, CalendarOff, Mail, PauseCircle, Repeat, Send } from "lucide-react";
 import { formatDate, formatDateTime } from "../format";
-import { BLOCKERS, labelOf, PAUSE_CODES, sendKindLabel } from "../labels";
+import { BLOCKERS, labelOf, nextEmailLabel, PAUSE_CODES } from "../labels";
 import type { AirportMailing } from "../types";
 import { CARD_BODY, tagTone, TONES } from "../tones";
 import ActionModal from "./ActionModal";
@@ -108,7 +108,7 @@ const MailingCard = ({
               {sending
                 ? "Sending now…"
                 : planned
-                  ? `${sendKindLabel(mailing.nextSendKind)} on ${formatDateTime(mailing.nextSendDueAt)}`
+                  ? `${nextEmailLabel(mailing)} on ${formatDateTime(mailing.nextSendDueAt)}`
                   : "Nothing planned"}
               {!sending && mailing.nextSendManual && <span className="text-xs font-normal opacity-80">set by hand</span>}
             </div>

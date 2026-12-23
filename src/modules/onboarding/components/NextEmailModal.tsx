@@ -2,7 +2,7 @@ import { useState } from "react";
 import dayjs, { type Dayjs } from "dayjs";
 import { Button, DatePicker, Radio } from "antd";
 import { formatDate } from "../format";
-import { sendKindLabel } from "../labels";
+import { nextEmailLabel } from "../labels";
 import { WEEKDAYS } from "../settingLabels";
 import type { AirportMailing, MailingUpdateBody } from "../types";
 import ActionModal from "./ActionModal";
@@ -51,8 +51,8 @@ const NextEmailModal = ({
 
   const waits = custom ? ownWaits : opened.reminderDaysDefault;
   const sent = opened.remindersSentAt;
-  const kind = opened.nextSendKind && sendKindLabel(opened.nextSendKind).toLowerCase();
   const isRequest = opened.nextSendKind === "request";
+  const kind = opened.nextSendKind && nextEmailLabel(opened).toLowerCase();
   /** The next email's place in the list, when it is a reminder. */
   const nextRow = opened.remindersCountFrom && sent.length < waits.length ? sent.length : null;
   // "Keep sending reminders": the planned one is past the end of the list, so it has no row.
@@ -110,7 +110,7 @@ const NextEmailModal = ({
 
   return (
     <ActionModal
-      title={kind ? "Next email" : "Reminders"}
+      title={kind === "revalidation" ? "Next Revalidation Email" : kind ? "Next email" : "Reminders"}
       reason="optional"
       width={560}
       okDisabled={!Object.keys(change).length}

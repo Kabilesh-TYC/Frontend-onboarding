@@ -201,6 +201,10 @@ export const mailingStateLabel = (value: string): StatusLabel => find(MAILING_ST
 /** "Request" / "Reminder" for `nextSendKind`. */
 export const sendKindLabel = (kind: string | null): string => (kind ? valueLabel(kind) : "Email");
 
+/** An airport's next email: a request to one that was emailed before asks it to confirm its data again. */
+export const nextEmailLabel = (mailing: { nextSendKind: string | null; lastSentAt: string | null }): string =>
+  mailing.nextSendKind === "request" && mailing.lastSentAt ? "Revalidation" : sendKindLabel(mailing.nextSendKind);
+
 /** Microsoft 365 folders read by the inbox reader (PyServices B108), by their Graph well-known names. */
 const MAILBOX_FOLDERS: Record<string, string> = { inbox: "Inbox", junkemail: "Junk Email" };
 
