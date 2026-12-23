@@ -81,7 +81,7 @@ const BankCard = ({
         ? "bg-brand-50/40 ring-brand-200"
         : "bg-white ring-slate-200";
   const reveal = (field: RevealField) => (
-    <RevealValue key={`${account.id}-${field}`} accountId={account.id} field={field} masked={account[field]} canReveal={canReveal} />
+    <RevealValue key={`${account.id}-${field}`} path={`/onboarding/bank-accounts/${account.id}`} field={field} masked={account[field]} canReveal={canReveal} />
   );
   return (
     <article className={`flex min-h-[20rem] flex-col rounded-lg ring-1 ${tint}`}>

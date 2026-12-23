@@ -4,7 +4,7 @@ import toast from "react-hot-toast";
 import pyservices from "../../../pyservices/client";
 import { errorText } from "../format";
 
-/** The fields POST /bank-accounts/{id}/reveal accepts (PRD API §12.2). */
+/** The fields POST /bank-accounts/{id}/reveal accepts (PRD API §12.2); a vendor's all but the billing email (B118). */
 export type RevealField = "accountNumber" | "ifsc" | "accountHolder" | "billingEmail";
 
 interface Revealed {
@@ -36,12 +36,13 @@ const Spinner = () => (
  * on hover), so revealing never resizes the table.
  */
 const RevealValue = ({
-  accountId,
+  path,
   field,
   masked,
   canReveal,
 }: {
-  accountId: string;
+  /** What the value belongs to: "/onboarding/bank-accounts/{id}" or "/onboarding/airports/{id}/vendors/{id}". */
+  path: string;
   field: RevealField;
   masked: string | null;
   canReveal: boolean;
@@ -73,7 +74,7 @@ const RevealValue = ({
     }
     setLoading(true);
     try {
-      const { data } = await pyservices.post<Revealed>(`/onboarding/bank-accounts/${accountId}/reveal`, { field });
+      const { data } = await pyservices.post<Revealed>(`${path}/reveal`, { field });
       setValue(data.value);
       setHideAfterMs(data.hideAfterSeconds * 1000);
       setShown(true);

@@ -286,6 +286,15 @@ export interface Contact {
 
 /** B107: a third-party vendor SimplyFly uses at the airport (never shared with the airport). */
 export type VendorCategory = "gha" | "catering" | "mro";
+/** A vendor's bank details (B118), masked except bank and branch. */
+export interface VendorBank {
+  accountHolder: string;
+  bankBranch: string | null;
+  accountNumber: string;
+  ifsc: string;
+}
+/** The same in full, to add or replace them. */
+export type VendorBankInput = VendorBank;
 export interface Vendor {
   id: string;
   airportId: string;
@@ -294,6 +303,7 @@ export interface Vendor {
   contactPerson: string | null;
   email: string | null;
   phone: string | null;
+  bank: VendorBank | null;
   createdAt: string;
   updatedAt: string;
   lockVersion: number;

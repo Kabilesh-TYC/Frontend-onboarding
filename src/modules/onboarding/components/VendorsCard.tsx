@@ -3,6 +3,8 @@ import { Alert, Button, Card, Tag } from "antd";
 import type { Contact, Vendor } from "../types";
 import { VENDOR_LISTS } from "../vendors";
 import { ContactGroups } from "./AirportInfoCard";
+import { Fact } from "./CardBits";
+import RevealValue, { type RevealField } from "./RevealValue";
 import VendorsEditor from "./VendorsEditor";
 
 interface VendorsCardProps {
@@ -11,6 +13,8 @@ interface VendorsCardProps {
   error: string | null;
   /** `airports.edit` on a live airport: the Edit button. */
   canEdit: boolean;
+  /** `bank.reveal`: bank details in full, and changing them (B118). */
+  canReveal: boolean;
   /** Loads the vendors again (after a save, or a 409 `stale`). */
   onSaved: () => void;
 }
@@ -25,13 +29,35 @@ const asContact = (vendor: Vendor, index: number): Contact => ({
   phone: vendor.phone,
 });
 
+/** A vendor's bank details (B118): masked, each with the eye as the airport's own accounts. */
+const VendorBankLine = ({ vendor, canReveal }: { vendor: Vendor; canReveal: boolean }) => {
+  const { bank } = vendor;
+  if (!bank) return null;
+  const reveal = (field: Exclude<RevealField, "billingEmail">) => (
+    <RevealValue
+      path={`/onboarding/airports/${vendor.airportId}/vendors/${vendor.id}`}
+      field={field}
+      masked={bank[field]}
+      canReveal={canReveal}
+    />
+  );
+  return (
+    <div className="mt-2 grid grid-cols-1 gap-x-6 gap-y-2 rounded-lg bg-slate-50 px-3 py-2.5 sm:grid-cols-2 lg:grid-cols-4">
+      <Fact label="Account holder">{reveal("accountHolder")}</Fact>
+      <Fact label="Account number">{reveal("accountNumber")}</Fact>
+      <Fact label="IFSC">{reveal("ifsc")}</Fact>
+      <Fact label="Bank and branch">{bank.bankBranch ?? "—"}</Fact>
+    </div>
+  );
+};
+
 /**
  * B107: SimplyFly's own third-party vendors at this airport, laid out like the "Authorized Ground Support Partners"
  * tab of Airport information (a row per list, organisation / email / phone columns). The airport did not approve
  * them and never sees them: they are not part of its answers, forms or emails. Edit turns the card into the form
  * (no pop-up); Cancel or Save turns it back.
  */
-const VendorsCard = ({ airportId, vendors, error, canEdit, onSaved }: VendorsCardProps) => {
+const VendorsCard = ({ airportId, vendors, error, canEdit, canReveal, onSaved }: VendorsCardProps) => {
   const [editing, setEditing] = useState(false);
   return (
     <Card
@@ -56,7 +82,7 @@ const VendorsCard = ({ airportId, vendors, error, canEdit, onSaved }: VendorsCar
       {error ? (
         <Alert type="error" showIcon message={error} />
       ) : editing ? (
-        <VendorsEditor airportId={airportId} vendors={vendors} onClose={() => setEditing(false)} onSaved={onSaved} />
+        <VendorsEditor airportId={airportId} vendors={vendors} canEditBank={canReveal} onClose={() => setEditing(false)} onSaved={onSaved} />
       ) : (
         <section aria-label="Third-party vendors" className="divide-y divide-slate-100 rounded-lg ring-1 ring-slate-200">
           <div
@@ -71,13 +97,18 @@ const VendorsCard = ({ airportId, vendors, error, canEdit, onSaved }: VendorsCar
             </div>
           </div>
           {VENDOR_LISTS.map(({ category, title }) => {
-            const contacts = vendors.filter((vendor) => vendor.category === category).map(asContact);
+            const listed = vendors.filter((vendor) => vendor.category === category);
             return (
               <div key={category} className="grid grid-cols-1 gap-x-6 gap-y-2.5 px-5 py-4 md:grid-cols-[13rem_minmax(0,1fr)]">
                 <h4 className="min-w-0 text-sm font-normal text-slate-500">{title}</h4>
-                <div className="min-w-0">
-                  {contacts.length ? (
-                    <ContactGroups contacts={contacts} />
+                <div className="min-w-0 space-y-3">
+                  {listed.length ? (
+                    listed.map((vendor, index) => (
+                      <div key={vendor.id}>
+                        <ContactGroups contacts={[asContact(vendor, index)]} />
+                        <VendorBankLine vendor={vendor} canReveal={canReveal} />
+                      </div>
+                    ))
                   ) : (
                     <span className="text-sm italic text-slate-400">None added</span>
                   )}

@@ -682,6 +682,7 @@ const AirportDetail = () => {
                       vendors={vendors}
                       error={vendorsError}
                       canEdit={canEditAirport}
+                      canReveal={can("bank.reveal")}
                       onSaved={refresh}
                     />
                   </section>

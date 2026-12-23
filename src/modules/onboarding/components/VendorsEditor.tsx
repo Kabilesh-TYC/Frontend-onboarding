@@ -5,7 +5,8 @@ import toast from "react-hot-toast";
 import pyservices from "../../../pyservices/client";
 import { errorText, isStale, textOrNull } from "../format";
 import type { Vendor, VendorCategory } from "../types";
-import { VENDOR_LISTS, VENDORS_PER_LIST } from "../vendors";
+import { bankBody, bankEdited, bankProblem, VENDOR_LISTS, VENDORS_PER_LIST, type BankEdit } from "../vendors";
+import VendorBankFields from "./VendorBankFields";
 
 /** The checks of PATCH /airports/{id}/vendors (B107), made here first so most mistakes never reach the server. */
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -27,6 +28,8 @@ interface Row {
   email: string;
   /** The 10 digits after "+91" (stored as "+91 98745 63210"). */
   phone: string;
+  /** What Save does with the bank details (B118); left out: nothing. */
+  bank?: BankEdit;
 }
 
 const FIELDS = ["organizationName", "contactPerson", "email", "phone"] as const;
@@ -51,14 +54,14 @@ const rowOf = (vendor: Vendor): Row => ({
   phone: phoneDigits(vendor.phone),
 });
 
-const isBlank = (row: Row) => FIELDS.every((field) => !row[field].trim());
+const isBlank = (row: Row) => FIELDS.every((field) => !row[field].trim()) && !bankEdited(row.bank);
 
 const problemOf = (row: Row): string | null => {
   if (!row.organizationName.trim()) return "Enter the organisation's name.";
   if (!row.email.trim() && !row.phone.trim()) return "Enter an email ID or a phone number.";
   if (row.email.trim() && !EMAIL.test(row.email.trim())) return "Enter a valid email ID.";
   if (row.phone && row.phone.length !== PHONE_DIGITS) return "Enter the 10-digit phone number.";
-  return null;
+  return bankProblem(row.bank);
 };
 
 const valuesOf = (row: Row) => ({
@@ -67,6 +70,7 @@ const valuesOf = (row: Row) => ({
   contactPerson: textOrNull(row.contactPerson),
   email: textOrNull(row.email),
   phone: row.phone ? phoneOf(row.phone) : null,
+  ...bankBody(row.bank),
 });
 
 const sameAs = (row: Row, vendor: Vendor) => {
@@ -75,7 +79,8 @@ const sameAs = (row: Row, vendor: Vendor) => {
     values.organizationName === vendor.organizationName &&
     values.contactPerson === vendor.contactPerson &&
     values.email === vendor.email &&
-    values.phone === vendor.phone
+    values.phone === vendor.phone &&
+    !bankEdited(row.bank)
   );
 };
 
@@ -83,6 +88,8 @@ interface VendorsEditorProps {
   airportId: string;
   /** The vendors when Edit was pressed; the form starts from them. */
   vendors: Vendor[];
+  /** `bank.reveal`: needed to change bank details, and to remove a vendor that has them (B118). */
+  canEditBank: boolean;
   onClose: () => void;
   /** After a save, or after a 409 `stale` (the vendors are loaded again). */
   onSaved: () => void;
@@ -94,7 +101,7 @@ interface VendorsEditorProps {
  * removed ones, each edited or removed row with the version it was opened with; rows someone else added meanwhile
  * are left as they are.
  */
-const VendorsEditor = ({ airportId, vendors, onClose, onSaved }: VendorsEditorProps) => {
+const VendorsEditor = ({ airportId, vendors, canEditBank, onClose, onSaved }: VendorsEditorProps) => {
   // Each list opens with a row to type in: an empty list gets one blank row (left blank, it is not saved).
   const [rows, setRows] = useState<Row[]>(() => [
     ...vendors.map(rowOf),
@@ -108,6 +115,9 @@ const VendorsEditor = ({ airportId, vendors, onClose, onSaved }: VendorsEditorPr
 
   const update = (key: string, field: (typeof FIELDS)[number], value: string) =>
     setRows((current) => current.map((row) => (row.key === key ? { ...row, [field]: value } : row)));
+  const updateBank = (key: string, bank: BankEdit) =>
+    setRows((current) => current.map((row) => (row.key === key ? { ...row, bank } : row)));
+  const bankOf = (row: Row) => vendors.find((vendor) => vendor.id === row.id)?.bank ?? null;
   const remove = (key: string) => setRows((current) => current.filter((row) => row.key !== key));
   const add = (category: VendorCategory) => setRows((current) => [...current, newRow(category)]);
 
@@ -214,11 +224,18 @@ const VendorsEditor = ({ airportId, vendors, onClose, onSaved }: VendorsEditorPr
                       <Button
                         type="text"
                         aria-label="Remove organization"
-                        title="Remove"
+                        title={bankOf(row) && !canEditBank ? "Removing it needs the permission to show full bank details" : "Remove"}
+                        disabled={bankOf(row) !== null && !canEditBank}
                         icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
                         onClick={() => remove(row.key)}
                       />
                     </div>
+                    <VendorBankFields
+                      saved={bankOf(row)}
+                      edit={row.bank}
+                      canEdit={canEditBank}
+                      onChange={(bank) => updateBank(row.key, bank)}
+                    />
                     {problem && <div className="mt-1 text-xs text-red-600">{problem}</div>}
                   </div>
                 );
