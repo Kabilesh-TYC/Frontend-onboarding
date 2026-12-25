@@ -45,7 +45,7 @@ export const bounceWords = (reason: string | null, address: string): string => {
     case "full":
       return "Their mailbox is full. Try again later or use another address.";
     case "refused":
-      return "Their mail server refused the email (blocked by their rules or taken as spam).";
+      return "Their mail server refused the email.";
     default:
       return "Not delivered.";
   }

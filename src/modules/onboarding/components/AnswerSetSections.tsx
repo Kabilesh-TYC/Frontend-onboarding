@@ -91,7 +91,7 @@ const SectionBody = ({ slice, meta, correcting, canReveal, onSaved }: { slice: S
       .filter((question) => question.bankPurpose && set.bankAccounts.some((account) => account.purpose === question.bankPurpose))
       .map((question) => question.key),
   );
-  const otherFiles = set.attachments.filter((file) => !file.questionKey || !onCards.has(file.questionKey));
+  const otherFiles = set.attachments.filter((file) => file.questionKey !== null && !onCards.has(file.questionKey));
   return (
     <div className="space-y-6">
       {(set.answers.length > 0 || slice.categories.length > 0) && (
@@ -130,6 +130,9 @@ const SectionBody = ({ slice, meta, correcting, canReveal, onSaved }: { slice: S
 const AnswerSetSections = ({ answerSet, meta, correcting, canReveal, onSaved }: SectionsProps) => {
   const slices = meta ? meta.sections.map((section) => sliceOf(answerSet, meta, section)) : [];
   const bankSection = slices.find((slice) => slice.purposes.length > 0)?.number;
+  // Files of an email reply belong to no question, so to no section.
+  const inSections = new Set(slices.flatMap((slice) => slice.set.attachments.map((file) => file.id)));
+  const looseFiles = meta ? answerSet.attachments.filter((file) => !inSections.has(file.id)) : [];
   return (
     <>
       {slices.map((slice) => (
@@ -144,6 +147,11 @@ const AnswerSetSections = ({ answerSet, meta, correcting, canReveal, onSaved }: 
           <SectionBody slice={slice} meta={meta} correcting={correcting} canReveal={canReveal} onSaved={onSaved} />
         </Card>
       ))}
+      {looseFiles.length > 0 && (
+        <Card title="Attachments">
+          <AttachmentList attachments={looseFiles} meta={meta} canReveal={canReveal} />
+        </Card>
+      )}
     </>
   );
 };
