@@ -8,9 +8,10 @@ import { useCan } from "../access";
 import { useAirportSearch } from "../airportSearch";
 import BackButton from "../components/BackButton";
 import ActionModal from "../components/ActionModal";
+import { AttachmentList } from "../components/AnswerSections";
 import InfoRow from "../components/InfoRow";
 import StatusTag from "../components/StatusTag";
-import { errorText, formatBytes, formatDateTime, loadErrorText } from "../format";
+import { errorText, formatDateTime, loadErrorText } from "../format";
 import {
   ANSWER_SET_STATUSES,
   folderName,
@@ -277,26 +278,15 @@ const ReplyDetail = () => {
                 <InfoRow label="Received">{formatDateTime(reply.receivedAt)}</InfoRow>
                 <InfoRow label="Folder">{reply.folder ? folderName(reply.folder) : "—"}</InfoRow>
                 <InfoRow label="Attachments">
-                  {reply.attachments.length || reply.skippedAttachments.length ? (
-                    <span className="block">
-                      {reply.attachments.map((file) => (
-                        <span key={file.id} className="block">
-                          {file.originalFilename}{" "}
-                          <span className="text-xs font-normal text-slate-500">{formatBytes(file.sizeBytes)}</span>
-                        </span>
-                      ))}
-                      {reply.skippedAttachments.map((file, index) => (
-                        <span key={`${file.filename}-${index}`} className="block text-slate-500">
-                          {file.filename}{" "}
-                          <span className="text-xs font-normal">
-                            not saved, {SKIP_REASONS[file.reason] ?? valueLabel(file.reason).toLowerCase()}
-                          </span>
-                        </span>
-                      ))}
+                  {reply.attachments.length || (reply.skippedAttachments.length ? null : "None")}
+                  {reply.skippedAttachments.map((file, index) => (
+                    <span key={`${file.filename}-${index}`} className="block text-slate-500">
+                      {file.filename}{" "}
+                      <span className="text-xs font-normal">
+                        not saved, {SKIP_REASONS[file.reason] ?? valueLabel(file.reason).toLowerCase()}
+                      </span>
                     </span>
-                  ) : (
-                    "None"
-                  )}
+                  ))}
                 </InfoRow>
                 {reply.contentDeleted && (
                   <InfoRow label="Text">Deleted after the keep period</InfoRow>
@@ -328,6 +318,12 @@ const ReplyDetail = () => {
                 </InfoRow>
               </Card>
             </div>
+
+            {reply.attachments.length > 0 && (
+              <Card title="Attachments" size="small" className="shadow-sm">
+                <AttachmentList attachments={reply.attachments} meta={meta} canReveal={can("bank.reveal")} />
+              </Card>
+            )}
 
             {reply.kind === "forward_request" ? (
               <Card title="Forward request" size="small" className="shadow-sm">

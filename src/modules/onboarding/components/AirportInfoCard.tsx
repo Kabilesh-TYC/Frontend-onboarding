@@ -5,6 +5,7 @@ import { Copy, Mail, Phone, type LucideIcon } from "lucide-react";
 import { optionLabel } from "../meta";
 import type { Tone } from "../tones";
 import type { AnswerSet, AnswerValue, Attachment, BankAccountMasked, Contact, Meta, MetaQuestion } from "../types";
+import { AttachmentList } from "./AnswerSections";
 import BankCarousel from "./BankCarousel";
 import { FileTile } from "./FilePreview";
 import QuestionTitle from "./QuestionTitle";
@@ -275,12 +276,15 @@ const QuestionRows = ({
   );
 };
 
+/** The tab of the files that belong to no question (those of an email reply). */
+const FILES_TAB = "files";
+
 const hasValue = (value: AnswerValue | undefined) => value !== null && value !== undefined && value !== "";
 
 /**
  * The airport's information from its current answers, one tab per section of the email (B80, amends B68): each
  * question with its answer — yes/no, text, contacts (an organisation one line each), files — or "Not answered"; the bank
- * accounts as cards, masked. The version they come from, and how it came in, is on the Airport details card.
+ * accounts as cards, masked. Files of an email reply, which belong to no question, have a tab of their own. The version they come from, and how it came in, is on the Airport details card.
  */
 const AirportInfoCard = ({ answerSet, meta, error, emptyText, canReveal }: AirportInfoCardProps) => {
   const [tab, setTab] = useState("1");
@@ -332,6 +336,8 @@ const AirportInfoCard = ({ answerSet, meta, error, emptyText, canReveal }: Airpo
       infos: questions.map(infoOf),
     };
   });
+  const looseFiles = (answerSet?.attachments ?? []).filter((file) => !meta?.questions.some((question) => question.key === file.questionKey));
+  const filesOpen = tab === FILES_TAB && looseFiles.length > 0;
   const current = sections.find((section) => section.key === tab) ?? sections[0];
   const ready = !error && answerSet && meta && current;
 
@@ -341,13 +347,13 @@ const AirportInfoCard = ({ answerSet, meta, error, emptyText, canReveal }: Airpo
       // The email's sections as tabs in the card's header (only once there are answers to show).
       tabList={
         ready
-          ? sections.map((section) => ({
-              key: section.key,
-              label: <span className="font-medium">{section.title}</span>,
+          ? [...sections, ...(looseFiles.length > 0 ? [{ key: FILES_TAB, title: "Attachments" }] : [])].map((item) => ({
+              key: item.key,
+              label: <span className="font-medium">{item.title}</span>,
             }))
           : undefined
       }
-      activeTabKey={current?.key}
+      activeTabKey={filesOpen ? FILES_TAB : current?.key}
       onTabChange={setTab}
       tabProps={{ size: "small" }}
     >
@@ -355,7 +361,9 @@ const AirportInfoCard = ({ answerSet, meta, error, emptyText, canReveal }: Airpo
       {!error && (!answerSet || !meta) && <div className="text-sm text-slate-500">{answerSet ? "Loading…" : emptyText}</div>}
       {ready && (
         <div className="space-y-3">
-          {current.bank ? (
+          {filesOpen ? (
+            <AttachmentList attachments={looseFiles} meta={meta} canReveal={canReveal} />
+          ) : current.bank ? (
             <BankCarousel title={current.title} groups={current.infos} canReveal={canReveal} />
           ) : (
             <QuestionRows title={current.title} infos={current.infos} labelFor={labelFor} />
