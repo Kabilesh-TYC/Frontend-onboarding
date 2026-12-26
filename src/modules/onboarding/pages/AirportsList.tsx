@@ -1,11 +1,12 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, AutoComplete, Button, ConfigProvider, Input, Select, Table, Tag, type ThemeConfig } from "antd";
 import { AccessContext, useCan } from "../access";
 import { useFillHeight } from "../fillHeight";
 import { useAirportSearch } from "../airportSearch";
 import AirportCreateModal from "../components/AirportCreateModal";
+import IcaoLink from "../components/IcaoLink";
 import PillNav from "../components/PillNav";
 import { formatDateTime, loadErrorText } from "../format";
 import { ANSWER_STATUSES, MAILING_STATES, airportProblem, answerStatusLabel, sendKindLabel } from "../labels";
@@ -233,13 +234,7 @@ const AirportsList = () => {
               <div>
                 <div className="font-medium text-slate-800">{row.name}</div>
                 <div className="mt-1 flex items-center gap-1.5">
-                  <Link
-                    to={`/onboarding/airports/${row.id}`}
-                    className="rounded-md bg-brand-50 px-1.5 py-0.5 font-mono text-xs font-semibold !text-brand-700 ring-1 ring-brand-100 hover:bg-brand-100"
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    {row.icaoCode}
-                  </Link>
+                  <IcaoLink airport={row} />
                   {row.iataCode && <span className="font-mono text-xs text-slate-500">{row.iataCode}</span>}
                 </div>
               </div>

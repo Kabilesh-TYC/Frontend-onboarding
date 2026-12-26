@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Button, ConfigProvider, DatePicker, Select, Table, Tag } from "antd";
 import type { Dayjs } from "dayjs";
 import { useQuery } from "@tanstack/react-query";
 import { useCan } from "../access";
 import { airportLabel, useAirportSearch } from "../airportSearch";
 import ExportButton from "../components/ExportButton";
+import IcaoLink from "../components/IcaoLink";
 import PillNav from "../components/PillNav";
+import EmailsSwitch from "../components/EmailsSwitch";
 import EmailStatusTag from "../components/EmailStatusTag";
 import { useFillHeight } from "../fillHeight";
 import { formatDateTime, loadErrorText } from "../format";
@@ -148,7 +150,9 @@ const Emails = () => {
     <div className="p-4 md:p-6">
       {/* Title, the views in the middle, the actions on the right. */}
       <div className="mb-5 mt-3 grid grid-cols-1 items-center gap-3 lg:grid-cols-[1fr_auto_1fr]">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-800">Emails</h1>
+        <div>
+          <EmailsSwitch current="sent" />
+        </div>
         <div className="lg:justify-self-center">
           <PillNav
             ariaLabel="Emails to show"
@@ -260,13 +264,7 @@ const Emails = () => {
                 render: (_, row) => (
                   <div>
                     <div className="max-w-48 truncate font-medium text-slate-800">{row.airport.name}</div>
-                    <Link
-                      to={`/onboarding/airports/${row.airport.id}`}
-                      className="mt-1 inline-block rounded-md bg-brand-50 px-1.5 py-0.5 font-mono text-xs font-semibold !text-brand-700 ring-1 ring-brand-100 hover:bg-brand-100"
-                      onClick={(event) => event.stopPropagation()}
-                    >
-                      {row.airport.icaoCode}
-                    </Link>
+                    <IcaoLink airport={row.airport} className="mt-1" />
                   </div>
                 ),
               },

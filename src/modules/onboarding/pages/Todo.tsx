@@ -90,7 +90,7 @@ const TodoCard = ({ group, fill }: { group: TodoGroup; fill: boolean }) => {
     >
       <ul className="max-h-105 min-h-0 border-t border-slate-300 divide-y divide-slate-100 overflow-y-auto [scrollbar-gutter:stable] md:max-h-none" style={SCROLL_SHADOW}>
         {group.items.map((item) => (
-          <TodoRow key={item.key} item={item} action={can(group.permission) ? group.action : "Open"} />
+          <TodoRow key={item.key} item={item} action={can(group.permission) ? (item.action ?? group.action) : "Open"} />
         ))}
       </ul>
       {group.allTo && group.total > group.items.length && (

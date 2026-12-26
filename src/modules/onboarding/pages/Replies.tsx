@@ -1,25 +1,31 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, Button, Popover, Select, Table, Tag, Tooltip } from "antd";
+import { Alert, Button, ConfigProvider, Popover, Select, Table, Tag, Tooltip } from "antd";
+import { Paperclip } from "lucide-react";
 import toast from "react-hot-toast";
 import pyservices from "../../../pyservices/client";
 import { AccessContext } from "../access";
+import EmailsSwitch from "../components/EmailsSwitch";
+import IcaoLink from "../components/IcaoLink";
 import PillNav from "../components/PillNav";
 import StatusTag from "../components/StatusTag";
 import ZohoSubmissionModal from "../components/ZohoSubmissionModal";
 import { useFillHeight } from "../fillHeight";
 import { errorText, formatDateTime, loadErrorText, timeAgo } from "../format";
 import {
+  ANSWER_SET_STATUSES,
   folderName,
+  labelOf,
   MATCH_STATUSES,
   PROCESSING_STATUSES,
   REPLY_KINDS,
   REPLY_SOURCES,
   ZOHO_STATUSES,
 } from "../labels";
-import { inboxQuery, replyListQuery } from "../queries/replies";
+import { canBeMatched, inboxQuery, replyListQuery, toBeMatched } from "../queries/replies";
 import type { InboxFolder, ReplyListItem, ReplySource } from "../types";
+import { LIFT, TABLE_HEAD, TABLE_THEME } from "../surface";
 import { useRefreshAll } from "../queryClient";
 
 const PAGE_SIZE = 50;
@@ -42,6 +48,76 @@ const VIEWS: { value: View; label: string; statuses: string[] }[] = [
 const FORM_TITLES: Record<string, string> = {
   web_form: "Web form submission",
   zoho_form: "Zoho form submission",
+};
+
+/** What came in: a form entry, or the kind of email. */
+const typeOf = (row: ReplyListItem): string => FORM_TITLES[row.source] ?? labelOf(REPLY_KINDS, row.kind ?? "other").label;
+
+const answersPage = (row: ReplyListItem) => `/onboarding/answer-sets/${row.answerSetId}?from=replies`;
+
+/** The airport it belongs to; while that is not known, the airports the sender is a contact of. */
+const AirportCell = ({ row }: { row: ReplyListItem }) => {
+  if (row.airport) {
+    return (
+      <div>
+        <div className="max-w-48 truncate font-medium text-slate-800">{row.airport.name}</div>
+        <IcaoLink airport={row.airport} className="mt-1" />
+      </div>
+    );
+  }
+  if (!toBeMatched(row)) return <span className="text-slate-400">None</span>;
+  if (row.possibleAirportCount === 0) {
+    return (
+      <div>
+        <div className="text-slate-700">Not known</div>
+        {canBeMatched(row) && (
+          <div className="text-xs text-slate-500">
+            {row.fromAddress ? "Sender is not a contact of any airport" : "No email address given"}
+          </div>
+        )}
+      </div>
+    );
+  }
+  const more = row.possibleAirportCount - row.possibleAirports.length;
+  return (
+    <div>
+      <div className="text-slate-700">{row.possibleAirportCount === 1 ? "Probably" : `Could be any of these ${row.possibleAirportCount}`}</div>
+      <div className="mt-1 flex max-w-60 flex-wrap items-center gap-1">
+        {row.possibleAirports.map((airport) => (
+          <IcaoLink key={airport.id} airport={airport} />
+        ))}
+        {more > 0 && <span className="text-xs text-slate-500">+{more} more</span>}
+      </div>
+    </div>
+  );
+};
+
+/** Where its answers stand: their review status once there are answers, else why there are none yet. */
+const AnswersCell = ({ row }: { row: ReplyListItem }) => {
+  if (row.answerSetId) {
+    return (
+      <div>
+        {row.replaced ? (
+          <Tooltip title="The airport sent the form again; the newer entry is the one to review.">
+            <Tag>Replaced</Tag>
+          </Tooltip>
+        ) : (
+          row.answerSetStatus && <StatusTag list={ANSWER_SET_STATUSES} value={row.answerSetStatus} />
+        )}
+        <div className="mt-1 text-xs">
+          <Link to={answersPage(row)} onClick={(event) => event.stopPropagation()}>
+            View answers
+          </Link>
+        </div>
+      </div>
+    );
+  }
+  if (row.kind === "bounce" || row.kind === "forward_request" || row.kind === "auto_reply") {
+    return <span className="text-slate-400">None in it</span>;
+  }
+  if (canBeMatched(row)) return <span className="text-slate-500">After matching</span>;
+  if (row.processingStatus) return <StatusTag list={PROCESSING_STATUSES} value={row.processingStatus} />;
+  return row.zohoStatus ? <StatusTag list={ZOHO_STATUSES} value={row.zohoStatus} /> : null;
 };
 
 /** One mailbox folder's last check: a green dot when it works, red with the error when it keeps failing. */
@@ -213,8 +289,8 @@ const Replies = () => {
     <div className="p-4 md:p-6">
       {/* Title, the views in the middle, the actions on the right (as Emails). */}
       <div className="mb-5 mt-3 grid grid-cols-1 items-center gap-3 lg:grid-cols-[1fr_auto_1fr]">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-800">Received</h1>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <EmailsSwitch current="received" />
           {total !== undefined && (
             <div className="text-xs text-slate-500">
               {total} {toMatch ? `repl${total === 1 ? "y" : "ies"} to match` : `repl${total === 1 ? "y" : "ies"}`}
@@ -261,152 +337,99 @@ const Replies = () => {
       </div>
       {error && <Alert type="error" showIcon message={error} className="!mb-4" />}
 
-
-      <div ref={tableCard} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <Table<ReplyListItem>
-          rowKey="id"
-          loading={loading}
-          dataSource={result?.items ?? []}
-          scroll={{ x: true, y: tableHeight }}
-          rowClassName="cursor-pointer"
-          onRow={(row) => ({ onClick: () => openRow(row) })}
-          locale={{ emptyText: toMatch ? "Nothing to match. Every reply is tied to an airport." : "No replies here." }}
-          pagination={{
-            current: page,
-            pageSize: PAGE_SIZE,
-            total: total ?? 0,
-            showSizeChanger: false,
-            hideOnSinglePage: true,
-            onChange: setPage,
-            className: "!px-4",
-          }}
-          columns={[
-            {
-              title: "Received",
-              dataIndex: "receivedAt",
-              className: "whitespace-nowrap",
-              render: (value: string) => (
-                <div>
-                  <div>{formatDateTime(value)}</div>
-                  <div className="text-xs text-slate-500">{timeAgo(value)}</div>
-                </div>
-              ),
-            },
-            {
-              title: "Received by",
-              dataIndex: "source",
-              render: (value: string) => <StatusTag list={REPLY_SOURCES} value={value} />,
-            },
-            {
-              title: "From",
-              key: "from",
-              render: (_, row) => (
-                <div className="max-w-56">
-                  {row.fromAddress ? (
-                    <>
-                      <div className="truncate">{row.fromName || row.fromAddress}</div>
+      <div ref={tableCard} className={`overflow-hidden rounded-xl border border-brand-100 bg-white ${LIFT} ${TABLE_HEAD}`}>
+        <ConfigProvider theme={TABLE_THEME}>
+          <Table<ReplyListItem>
+            rowKey="id"
+            loading={loading}
+            dataSource={result?.items ?? []}
+            scroll={{ x: "max-content", y: tableHeight }}
+            rowClassName="cursor-pointer"
+            onRow={(row) => ({ onClick: () => openRow(row) })}
+            locale={{ emptyText: toMatch ? "Nothing to match. Every reply is tied to an airport." : "No replies here." }}
+            pagination={{
+              current: page,
+              pageSize: PAGE_SIZE,
+              total: total ?? 0,
+              showSizeChanger: false,
+              hideOnSinglePage: true,
+              onChange: setPage,
+              className: "!px-4",
+            }}
+            columns={[
+              {
+                title: "From",
+                key: "from",
+                render: (_, row) =>
+                  row.fromAddress ? (
+                    <div className="max-w-60">
+                      <div className="truncate font-medium text-slate-800">{row.fromName || row.fromAddress}</div>
                       {row.fromName && <div className="truncate text-xs text-slate-500">{row.fromAddress}</div>}
-                    </>
+                    </div>
                   ) : (
                     <span className="text-slate-400">No email given</span>
-                  )}
-                </div>
-              ),
-            },
-            {
-              title: "Subject",
-              key: "subject",
-              render: (_, row) => (
-                <div className="max-w-md">
-                  <div className="truncate font-medium text-slate-800" title={row.subject ?? undefined}>
-                    {row.source === "email" ? row.subject || "(no subject)" : FORM_TITLES[row.source]}
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    {row.kind && <StatusTag list={REPLY_KINDS} value={row.kind} />}
-                    {row.replaced && (
-                      <Tooltip title="The airport sent the form again; the newer entry is the one to review.">
-                        <Tag>Replaced</Tag>
-                      </Tooltip>
-                    )}
-                    {row.attachmentCount > 0 && (
-                      <span className="text-xs text-slate-500">
-                        {row.attachmentCount} attachment{row.attachmentCount === 1 ? "" : "s"}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ),
-            },
-            {
-              title: "Airport",
-              key: "match",
-              render: (_, row) => (
-                <div>
-                  {row.airport ? (
-                    <Link
-                      to={`/onboarding/airports/${row.airport.id}`}
-                      className="font-semibold"
-                      onClick={(event) => event.stopPropagation()}
-                    >
-                      {row.airport.icaoCode}
-                    </Link>
-                  ) : (
-                    <StatusTag list={MATCH_STATUSES} value={row.matchStatus} />
-                  )}
-                  {row.airport && row.matchStatus !== "matched" && (
-                    <div className="mt-1">
-                      <StatusTag list={MATCH_STATUSES} value={row.matchStatus} />
+                  ),
+              },
+              {
+                title: "What came in",
+                key: "message",
+                render: (_, row) => (
+                  <div className="max-w-lg">
+                    <div className="flex flex-wrap items-center gap-x-3">
+                      <span className="font-medium text-slate-800">{typeOf(row)}</span>
+                      {row.attachmentCount > 0 && (
+                        <span className="flex items-center gap-1 text-xs text-slate-500">
+                          <Paperclip className="h-3 w-3" aria-hidden="true" />
+                          {row.attachmentCount} file{row.attachmentCount === 1 ? "" : "s"}
+                        </span>
+                      )}
                     </div>
-                  )}
-                </div>
-              ),
-            },
-            {
-              title: "Answers",
-              key: "processing",
-              render: (_, row) =>
-                row.answerSetId ? (
-                  <Button
-                    size="small"
-                    color="green"
-                    variant="outlined"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      navigate(`/onboarding/answer-sets/${row.answerSetId}`);
-                    }}
-                  >
-                    View answers
-                  </Button>
-                ) : row.processingStatus ? (
-                  <StatusTag list={PROCESSING_STATUSES} value={row.processingStatus} />
-                ) : row.zohoStatus === "unmatched" ? (
-                  // Its answers stay on the entry (encrypted) until it is matched; then they are made for review.
-                  <Tooltip title="Its answers are kept. They are ready for review once the entry is matched to an airport.">
-                    <Tag>Kept until matched</Tag>
-                  </Tooltip>
-                ) : row.zohoStatus ? (
-                  <StatusTag list={ZOHO_STATUSES} value={row.zohoStatus} />
-                ) : null,
-            },
-            {
-              title: "",
-              key: "open",
-              align: "right",
-              render: (_, row) => (
-                <Button
-                  size="small"
-                  type={toMatch ? "primary" : "default"}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    openRow(row);
-                  }}
-                >
-                  {toMatch ? "Match" : "Open"}
-                </Button>
-              ),
-            },
-          ]}
-        />
+                    {row.source === "email" && (
+                      <div className="truncate text-xs text-slate-500" title={row.subject ?? undefined}>
+                        {row.subject || "(no subject)"}
+                      </div>
+                    )}
+                  </div>
+                ),
+              },
+              { title: "Airport", key: "airport", render: (_, row) => <AirportCell row={row} /> },
+              { title: "Answers", key: "answers", render: (_, row) => <AnswersCell row={row} /> },
+              {
+                title: "Received",
+                dataIndex: "receivedAt",
+                className: "whitespace-nowrap",
+                render: (value: string) => (
+                  <div>
+                    <div>{timeAgo(value)}</div>
+                    <div className="text-xs text-slate-500">{formatDateTime(value)}</div>
+                  </div>
+                ),
+              },
+              {
+                title: "",
+                key: "open",
+                align: "right",
+                render: (_, row) => {
+                  const review = row.answerSetStatus === "needs_review";
+                  const match = canBeMatched(row);
+                  return (
+                    <Button
+                      size="small"
+                      type={review || match ? "primary" : "default"}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (review) navigate(answersPage(row));
+                        else openRow(row);
+                      }}
+                    >
+                      {review ? "Review" : match ? "Match" : "Open"}
+                    </Button>
+                  );
+                },
+              },
+            ]}
+          />
+        </ConfigProvider>
       </div>
 
       {zohoId && (

@@ -5,7 +5,7 @@ import { airportListQuery } from "./queries/airports";
 import { answerSetListQuery } from "./queries/answerSets";
 import { notDeliveredQuery } from "./queries/dashboard";
 import { emailListQuery } from "./queries/emails";
-import { replyListQuery } from "./queries/replies";
+import { canBeMatched, replyListQuery } from "./queries/replies";
 import type { AirportListItem, EmailListItem } from "./types";
 
 /** One piece of work waiting for a person: what it is about, and the page where it is done. */
@@ -15,6 +15,8 @@ export interface TodoItem {
   detail: string;
   at: string | null;
   to: string;
+  /** Its own button text, when the group's action does not apply to it. */
+  action?: string;
 }
 
 export interface TodoGroup {
@@ -107,6 +109,7 @@ export const useTodo = (enabled: boolean) => {
         detail: reply.source === "email" ? reply.subject || "(no subject)" : "Zoho form entry",
         at: reply.receivedAt,
         to: reply.source === "email" ? `/onboarding/replies/${reply.id}` : `/onboarding/replies?zoho=${reply.id}`,
+        action: canBeMatched(reply) ? undefined : "Open",
       })),
     },
     {

@@ -749,6 +749,10 @@ export interface ReplyListItem {
   zohoStatus: string | null;
   zohoError: string | null;
   replaced: boolean;
+  answerSetStatus: string | null;
+  /** While it waits to be matched: airports the sender is a contact of (the first five; the count is all of them). */
+  possibleAirports: AirportRef[];
+  possibleAirportCount: number;
 }
 
 /** PRD API §21b.1 (B89): the single-use link of the hosted form for entering an airport's answers by hand. */

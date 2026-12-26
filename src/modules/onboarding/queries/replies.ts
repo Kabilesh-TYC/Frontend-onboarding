@@ -38,3 +38,9 @@ export const inboxQuery = () =>
     queryKey: replyKeys.inbox(),
     queryFn: () => getData<{ items: InboxFolder[] }>("/onboarding/inbox").then((data) => data.items),
   });
+
+export const toBeMatched = (reply: ReplyListItem) => reply.matchStatus === "unmatched" || reply.matchStatus === "ambiguous";
+
+/** Bounces and forward requests hold no answers, so they are never matched to an airport (as on the reply's page). */
+export const canBeMatched = (reply: ReplyListItem) =>
+  toBeMatched(reply) && reply.kind !== "bounce" && reply.kind !== "forward_request";
