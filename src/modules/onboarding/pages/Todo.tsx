@@ -16,6 +16,8 @@ import { useTodo, type TodoGroup, type TodoItem } from "../todo";
  */
 const WORK = { edge: "!border-t-brand-600", icon: "text-brand-700", count: "bg-brand-100 text-brand-900" };
 const PROBLEM = { edge: "!border-t-red-600", icon: "text-red-600", count: "bg-red-100 text-red-800" };
+/** An everyday group with nothing left to do. */
+const DONE = { edge: "!border-t-green-500", icon: "text-green-600", count: "" };
 const LOOKS: Record<TodoGroup["key"], { icon: LucideIcon; color: typeof WORK }> = {
   review: { icon: ClipboardCheck, color: WORK },
   replies: { icon: Inbox, color: WORK },
@@ -71,7 +73,9 @@ const CARD_GAP = 1.25;
 /** One kind of work. As tall as its rows when the window has room for them; on a phone five rows at most. */
 const TodoCard = ({ group, fill }: { group: TodoGroup; fill: boolean }) => {
   const can = useCan();
-  const { icon: Icon, color } = LOOKS[group.key];
+  const done = group.total === 0;
+  const { icon: Icon, color: usual } = LOOKS[group.key];
+  const color = done ? DONE : usual;
   return (
     <Card
       title={
@@ -79,8 +83,14 @@ const TodoCard = ({ group, fill }: { group: TodoGroup; fill: boolean }) => {
           <Icon className={`h-[18px] w-[18px] shrink-0 ${color.icon}`} aria-hidden="true" />
           <h2 className="flex min-w-0 items-center gap-2 whitespace-normal text-base font-semibold text-slate-900">
             {group.title}
-            <span className={`rounded-full px-2 text-xs font-semibold leading-5 ${color.count}`}>{group.total}</span>
+            {!done && <span className={`rounded-full px-2 text-xs font-semibold leading-5 ${color.count}`}>{group.total}</span>}
           </h2>
+          {done && (
+            <span className="ml-auto flex shrink-0 items-center gap-1.5 text-sm font-medium text-green-700">
+              <CircleCheck className="h-4 w-4" aria-hidden="true" />
+              All caught up
+            </span>
+          )}
         </div>
       }
       className={`flex flex-col !border-t-[3px] ${color.edge}`}
@@ -88,11 +98,13 @@ const TodoCard = ({ group, fill }: { group: TodoGroup; fill: boolean }) => {
       style={fill ? { minHeight: `${minCardHeight(group)}rem` } : undefined}
       styles={{ header: { minHeight: 0, flexShrink: 0 }, body: { padding: 0, minHeight: 0, display: "flex", flexDirection: "column" } }}
     >
-      <ul className="max-h-105 min-h-0 border-t border-slate-300 divide-y divide-slate-100 overflow-y-auto [scrollbar-gutter:stable] md:max-h-none" style={SCROLL_SHADOW}>
-        {group.items.map((item) => (
-          <TodoRow key={item.key} item={item} action={can(group.permission) ? (item.action ?? group.action) : "Open"} />
-        ))}
-      </ul>
+      {!done && (
+        <ul className="max-h-105 min-h-0 border-t border-slate-300 divide-y divide-slate-100 overflow-y-auto [scrollbar-gutter:stable] md:max-h-none" style={SCROLL_SHADOW}>
+          {group.items.map((item) => (
+            <TodoRow key={item.key} item={item} action={can(group.permission) ? (item.action ?? group.action) : "Open"} />
+          ))}
+        </ul>
+      )}
       {group.allTo && group.total > group.items.length && (
         <div className="shrink-0 border-t border-slate-100 px-4 py-2 text-center text-sm">
           <Link to={group.allTo}>See all {group.total}</Link>
@@ -105,7 +117,7 @@ const TodoCard = ({ group, fill }: { group: TodoGroup; fill: boolean }) => {
 /** All work waiting for a person, one row each (B123). The numbers are on the Dashboard. */
 const Todo = () => {
   const can = useCan();
-  const { groups, loading, error: todoError } = useTodo(true);
+  const { groups, count, loading, error: todoError } = useTodo(true);
   const { data: dashboard, error: dashboardError } = useQuery(dashboardQuery());
   const error = todoError ?? loadErrorText(dashboardError);
   // The cards share the height left in the window, as the tables of the other pages do; undefined on a phone.
@@ -132,7 +144,7 @@ const Todo = () => {
           <div className="flex justify-center p-12">
             <Spin />
           </div>
-        ) : groups.length > 0 ? (
+        ) : count > 0 || error ? (
           <div
             ref={cards}
             className="flex flex-col"
@@ -143,15 +155,13 @@ const Todo = () => {
             ))}
           </div>
         ) : (
-          !error && (
-            <Card>
-              <div className="flex flex-col items-center gap-2 py-8 text-center">
-                <CircleCheck className="h-10 w-10 text-green-600" aria-hidden="true" />
-                <div className="font-medium text-slate-800">All done</div>
-                <div className="text-sm text-slate-500">New answers, replies and problems show up here by themselves.</div>
-              </div>
-            </Card>
-          )
+          <Card>
+            <div className="flex flex-col items-center gap-2 py-8 text-center">
+              <CircleCheck className="h-10 w-10 text-green-600" aria-hidden="true" />
+              <div className="font-medium text-slate-800">You're all caught up</div>
+              <div className="text-sm text-slate-500">New answers, replies and problems show up here by themselves.</div>
+            </div>
+          </Card>
         )}
       </Surface>
     </div>

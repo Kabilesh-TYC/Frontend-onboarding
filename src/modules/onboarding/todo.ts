@@ -156,8 +156,16 @@ export const useTodo = (enabled: boolean) => {
     },
   ];
 
+  // Everyday work stays on the page once it is done, as "caught up", but only when its list was really read; what went
+  // wrong shows only while there is something to fix.
+  const read: Partial<Record<TodoGroup["key"], boolean>> = {
+    review: review.data !== undefined,
+    replies: replies.data !== undefined,
+    approvals: approvals.data !== undefined,
+  };
+
   return {
-    groups: groups.filter((group) => group.total > 0),
+    groups: groups.filter((group) => group.total > 0 || read[group.key]),
     count: groups.reduce((sum, group) => sum + group.total, 0),
     loading: enabled && results.some((result) => result.isPending),
     error: loadErrorText(...results.map((result) => result.error)),
