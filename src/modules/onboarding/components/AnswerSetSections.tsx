@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Card } from "antd";
 import { ANSWER_SET_SECTIONS } from "../flagLinks";
+import { filesOf } from "../format";
 import type { AnswerSet, Meta, MetaQuestion } from "../types";
 import { AttachmentList, BankRevealHint } from "./AnswerSections";
 import { Chip } from "./CardBits";
@@ -40,7 +41,7 @@ const sliceOf = (answerSet: AnswerSet, meta: Meta, section: Meta["sections"][num
     answers: answerSet.answers.filter((answer) => keys.has(answer.questionKey)),
     contacts: answerSet.contacts.filter((contact) => categories.includes(contact.category)),
     bankAccounts: answerSet.bankAccounts.filter((account) => purposes.includes(account.purpose)),
-    attachments: answerSet.attachments.filter((file) => file.questionKey !== null && keys.has(file.questionKey)),
+    attachments: filesOf(answerSet).filter((file) => file.questionKey !== null && keys.has(file.questionKey)),
     comparison: comparison && {
       ...comparison,
       answers: comparison.answers.filter((row) => keys.has(row.questionKey)),

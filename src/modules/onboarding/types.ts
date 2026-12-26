@@ -372,6 +372,7 @@ export interface Attachment {
   bankPosition?: number | null; // B78: the account of a bank question's attachment
   contentDeleted: boolean;
   createdAt: DateTime;
+  kept?: boolean; // set by filesOf (format.ts), not by the API: the file came with an earlier version
 }
 
 export interface Comparison {
@@ -394,7 +395,7 @@ export interface AnswerSet extends AnswerSetListItem {
   bankAccounts: BankAccountMasked[];
   extraAnswers: Record<string, AnswerValue>;
   attachments: Attachment[];
-  earlierAttachments?: Attachment[]; // B78: cheques of unchanged accounts, kept on the set they came with
+  earlierAttachments?: Attachment[]; // B78, B121: cheques of unchanged accounts and the slot format document, kept on the set they came with
   reviewNote: string | null;
   updatedAt: DateTime;
   lockVersion: number;

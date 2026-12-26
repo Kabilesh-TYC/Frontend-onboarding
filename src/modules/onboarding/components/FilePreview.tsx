@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Alert, Button, Modal, Spin, Tooltip } from "antd";
 import toast from "react-hot-toast";
 import { Download, Eye, FileText, Image as ImageIcon } from "lucide-react";
-import { errorText } from "../format";
+import { errorText, formatDate } from "../format";
 import { SCAN_STATUSES, labelOf } from "../labels";
 import { tagTone } from "../tones";
 import { getRaw, saveBlob } from "../raw";
@@ -213,6 +213,7 @@ export const FileTile = ({
             </span>
           )}
         </div>
+        {file.kept && <div className="mt-0.5 text-xs text-slate-500">From an earlier version, {formatDate(file.createdAt)}</div>}
       </div>
       {blocked ? (
         <Chip tone="slate">{blocked}</Chip>

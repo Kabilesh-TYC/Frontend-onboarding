@@ -1,6 +1,6 @@
 import { isAxiosError } from "axios";
 import { historyFieldLabel } from "./historyLabels";
-import type { AnswerValue, ApiErrorBody, Contact } from "./types";
+import type { AnswerSet, AnswerValue, ApiErrorBody, Attachment, Contact } from "./types";
 
 const dateTimeFormat = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
@@ -78,6 +78,12 @@ export const statusColor = (value: string): string => STATUS_COLORS[value] ?? "d
 
 export const formatBytes = (bytes: number): string =>
   bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KiB` : `${(bytes / 1024 / 1024).toFixed(2)} MiB`;
+
+/** The files that count for an answer set: its own, and those kept from an earlier version (marked `kept`). */
+export const filesOf = (answerSet: AnswerSet): Attachment[] => [
+  ...answerSet.attachments,
+  ...(answerSet.earlierAttachments ?? []).map((file) => ({ ...file, kept: true })),
+];
 
 export const formatContact = (contact: Pick<Contact, "organizationName" | "contactPerson" | "email" | "phone">): string =>
   [contact.organizationName, contact.contactPerson, contact.email, contact.phone].filter(Boolean).join(" · ") || "—";

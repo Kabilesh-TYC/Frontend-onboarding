@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { Alert, Card } from "antd";
 import toast from "react-hot-toast";
 import { Copy, Mail, Phone, type LucideIcon } from "lucide-react";
+import { filesOf } from "../format";
 import { optionLabel } from "../meta";
 import type { Tone } from "../tones";
 import type { AnswerSet, AnswerValue, Attachment, BankAccountMasked, Contact, Meta, MetaQuestion } from "../types";
@@ -308,9 +309,7 @@ const AirportInfoCard = ({ answerSet, meta, error, emptyText, canReveal }: Airpo
       .filter((value): value is string => typeof value === "string" && value !== "");
     const groups = question.contactCategories.map((category) => ({ category, contacts: contactsOf.get(category) ?? [] }));
     const accounts = answerSet?.bankAccounts.filter((account) => question.bankPurpose && account.purpose === question.bankPurpose) ?? [];
-    const files = [...(answerSet?.attachments ?? []), ...(answerSet?.earlierAttachments ?? [])].filter(
-      (file) => file.questionKey === question.key,
-    );
+    const files = answerSet ? filesOf(answerSet).filter((file) => file.questionKey === question.key) : [];
     return {
       question,
       statuses,
