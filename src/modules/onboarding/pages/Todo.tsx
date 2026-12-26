@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Spin } from "antd";
-import { ChevronRight, CircleCheck, ClipboardCheck, ClipboardList, Inbox, Landmark, MailCheck, MailWarning, MailX, type LucideIcon } from "lucide-react";
+import { Alert, Card, Spin } from "antd";
+import { ChevronRight, CircleCheck, ClipboardCheck, Inbox, MailCheck, MailWarning, MailX, type LucideIcon } from "lucide-react";
 import { useCan } from "../access";
 import Surface from "../components/Surface";
 import { useFillHeight } from "../fillHeight";
@@ -104,9 +104,8 @@ const TodoCard = ({ group, fill }: { group: TodoGroup; fill: boolean }) => {
 
 /** All work waiting for a person, one row each (B123). The numbers are on the Dashboard. */
 const Todo = () => {
-  const navigate = useNavigate();
   const can = useCan();
-  const { groups, count, loading, error: todoError } = useTodo(true);
+  const { groups, loading, error: todoError } = useTodo(true);
   const { data: dashboard, error: dashboardError } = useQuery(dashboardQuery());
   const error = todoError ?? loadErrorText(dashboardError);
   // The cards share the height left in the window, as the tables of the other pages do; undefined on a phone.
@@ -115,22 +114,7 @@ const Todo = () => {
 
   return (
     <div className="p-4 md:p-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-800">To do</h1>
-          <div className="min-h-5 text-sm text-slate-500">
-            {!loading && !error && count > 0 && `${count} ${count === 1 ? "thing is" : "things are"} waiting for someone.`}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button icon={<ClipboardList className="h-4 w-4 !text-brand-700" aria-hidden="true" />} onClick={() => navigate("/onboarding/review")}>
-            All answers
-          </Button>
-          <Button icon={<Landmark className="h-4 w-4 !text-brand-700" aria-hidden="true" />} onClick={() => navigate("/onboarding/bank-notices")}>
-            All bank notices
-          </Button>
-        </div>
-      </div>
+      <h1 className="mb-4 text-2xl font-semibold tracking-tight text-slate-800">To do</h1>
 
       {error && <Alert type="error" showIcon message={error} className="!mb-4" />}
       {dashboard && !dashboard.mailing.enabled && (

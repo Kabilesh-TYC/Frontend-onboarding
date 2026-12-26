@@ -16,7 +16,7 @@ const SLIDE = { type: "spring", stiffness: 420, damping: 36, mass: 0.7 } as cons
 /**
  * A pill bar of views in the module's blue (after the Dribbble "Navbar Interaction"): the chosen view sits on a white
  * pill that slides to the next one; the others get a faint glow on hover. Without motion (prefers-reduced-motion) the
- * pill jumps.
+ * pill jumps. Where the views do not fit (a phone), the bar scrolls sideways.
  */
 const PillNav = <T extends string>({ options, value, onChange, ariaLabel, stretch = false, className = "" }: PillNavProps<T>) => {
   const id = useId();
@@ -25,7 +25,7 @@ const PillNav = <T extends string>({ options, value, onChange, ariaLabel, stretc
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={`${stretch ? "flex" : "inline-flex"} items-center gap-0.5 rounded-full bg-gradient-to-r from-brand-600 to-brand-500 p-1 shadow-[0_6px_16px_-6px_rgb(59_130_246/0.5)] ${className}`}
+      className={`${stretch ? "flex" : "inline-flex"} max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-gradient-to-r from-brand-600 to-brand-500 p-1 [scrollbar-width:none] shadow-[0_6px_16px_-6px_rgb(59_130_246/0.5)] ${className}`}
     >
       {options.map((option) => {
         const chosen = option.value === value;

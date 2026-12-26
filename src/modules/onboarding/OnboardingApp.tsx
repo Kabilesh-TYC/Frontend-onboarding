@@ -110,7 +110,7 @@ const OnboardingLayout = () => {
 
   const { count: todoCount } = useTodo(status === "ready");
 
-  // B123: six entries. An entry's `tabs` are its pages, shown as tabs under the header while one of them is open.
+  // B123: eight entries. An entry's `tabs` are its pages, shown as tabs under the header while one of them is open.
   const settingsTabs = [
     ...(canSettings ? [{ to: "/onboarding/settings", label: "Settings" }] : []),
     ...(isSuperadmin ? [{ to: "/onboarding/access", label: "Access" }] : []),
@@ -118,10 +118,11 @@ const OnboardingLayout = () => {
   ];
   const menu: MenuEntry[] = [
     { to: "/onboarding", label: "Dashboard", paths: [] },
-    // The lists and pages where the work is done are opened from To do, so that entry stays lit on them.
-    { to: "/onboarding/todo", label: "To do", count: todoCount, paths: ["/onboarding/todo", "/onboarding/review", "/onboarding/answer-sets", "/onboarding/bank-notices"] },
+    { to: "/onboarding/todo", label: "To do", count: todoCount, paths: ["/onboarding/todo"] },
     // B85, B86: the imports and the Exports page are reached from the Airports page.
     { to: "/onboarding/airports", label: "Airports", paths: ["/onboarding/airports", "/onboarding/import", "/onboarding/exports"] },
+    { to: "/onboarding/review", label: "Answers", paths: ["/onboarding/review", "/onboarding/answer-sets"] },
+    { to: "/onboarding/bank-notices", label: "Bank notices", paths: ["/onboarding/bank-notices"] },
     // Its two pages, sent and received, are switched between on the page (EmailsSwitch).
     { to: "/onboarding/emails", label: "Emails", paths: ["/onboarding/emails", "/onboarding/replies"] },
     ...(canHistory ? [{ to: "/onboarding/history", label: "History", paths: ["/onboarding/history"] }] : []),
