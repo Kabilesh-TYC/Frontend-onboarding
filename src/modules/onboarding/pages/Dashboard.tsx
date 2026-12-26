@@ -27,8 +27,8 @@ const JOB_LABELS: Record<string, string> = {
 
 /** What each worker job does, shown on hover. */
 const JOB_HELP: Record<string, string> = {
-  scheduler: "Every 5 minutes: starts request cycles when due, queues reminders, pauses airports that stop answering and closes cycles without a response.",
-  sender: "Every minute while emails wait: sends them within the sending window and the daily and hourly limits.",
+  scheduler: "Every 5 minutes: sends new requests when due, queues reminders, pauses airports that stop answering and closes requests without a response.",
+  sender: "Every minute while emails wait: sends them in the sending hours and within the daily and hourly limits.",
   inbox_reader: "Every minute when due: reads the mailbox, links replies to airports, reads the answers and handles forward requests and bounces.",
   bank_validation: "Every minute while checks wait: checks the bank accounts in answers (IFSC, then the verification service if set).",
   retention_cleanup: "Daily from 2 am: deletes email contents, uploads and logs past their keep-until date; anything under review is kept.",
@@ -40,12 +40,12 @@ const JOB_STATUS_COLORS: Record<string, string> = { succeeded: "green", failed: 
 
 /** The airport answer statuses (PRD API §4.2) in the order shown, with their dot colour. */
 const AIRPORT_STATUSES = [
-  { key: "inReview", value: "in_review", label: "In review", dot: "bg-amber-500" },
-  { key: "awaitingAnswer", value: "awaiting_answer", label: "Awaiting answer", dot: "bg-brand-500" },
+  { key: "inReview", value: "in_review", label: "Answers to review", dot: "bg-amber-500" },
+  { key: "awaitingAnswer", value: "awaiting_answer", label: "Waiting for answer", dot: "bg-brand-500" },
   { key: "upToDate", value: "up_to_date", label: "Up to date", dot: "bg-green-500" },
-  { key: "neverAsked", value: "never_asked", label: "Never asked", dot: "bg-slate-400" },
-  { key: "noResponse", value: "no_response", label: "No response", dot: "bg-orange-500" },
-  { key: "notContactable", value: "not_contactable", label: "Not contactable", dot: "bg-red-500" },
+  { key: "neverAsked", value: "never_asked", label: "Not asked yet", dot: "bg-slate-400" },
+  { key: "noResponse", value: "no_response", label: "No answer", dot: "bg-orange-500" },
+  { key: "notContactable", value: "not_contactable", label: "Can't be emailed", dot: "bg-red-500" },
 ] as const;
 
 const formatTime = (value: string | null | undefined): string => (value ? formatDateTime(value) : "Never");
@@ -68,7 +68,7 @@ const airportName = (airport: { icaoCode: string; name: string }) => `${airport.
 const STORIES: Record<"review" | "replies" | "notices" | "failed", PeekStory> = {
   review: {
     headline: (count) => (count === 1 ? "answer is waiting for your review" : "answers are waiting for your review"),
-    cta: "Go to the review queue",
+    cta: "Go to the answers",
     empty: "No answers are waiting. New ones show up here as airports reply.",
   },
   replies: {
@@ -277,9 +277,9 @@ const OnboardingDashboard = () => {
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   {mailing.enabled ? <Tag color="green">Sending on</Tag> : <Tag color="red">Sending off</Tag>}
                   {mailing.windowOpen ? (
-                    <Tag color="blue">Sending window open</Tag>
+                    <Tag color="blue">Sending hours: open now</Tag>
                   ) : (
-                    <Tag>Next window {formatTime(mailing.nextWindowAt)}</Tag>
+                    <Tag>Sending hours start {formatTime(mailing.nextWindowAt)}</Tag>
                   )}
                 </div>
                 <div className="mb-2">

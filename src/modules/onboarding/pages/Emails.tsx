@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, Button, ConfigProvider, DatePicker, Select, Table } from "antd";
+import { Alert, Button, ConfigProvider, DatePicker, Select, Table, Tag } from "antd";
 import type { Dayjs } from "dayjs";
 import { useQuery } from "@tanstack/react-query";
 import { useCan } from "../access";
@@ -287,7 +287,12 @@ const Emails = () => {
                 dataIndex: "status",
                 render: (value: string, row) => (
                   <div>
-                    <EmailStatusTag status={value} recipients={row.recipients} />
+                    {/* Failed without a try: the app took it back before it went out (e.g. its request was closed). */}
+                    {value === "failed" && row.attemptCount === 0 ? (
+                      <Tag>Withdrawn</Tag>
+                    ) : (
+                      <EmailStatusTag status={value} recipients={row.recipients} />
+                    )}
                     {row.attemptCount > 1 && <div className="mt-1 text-xs text-slate-500">{row.attemptCount} tries</div>}
                   </div>
                 ),

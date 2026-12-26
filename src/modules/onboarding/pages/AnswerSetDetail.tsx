@@ -180,7 +180,7 @@ const AnswerSetDetail = () => {
           {new URLSearchParams(location.search).get("from") === "replies" ? (
             <BackButton to="/onboarding/replies" label="all replies" inline />
           ) : (
-            <BackButton to="/onboarding/review" label="the review queue" inline />
+            <BackButton to="/onboarding/review" label="all answers" inline />
           )}
         </div>
       </div>
@@ -228,7 +228,7 @@ const AnswerSetDetail = () => {
                     </span>
                   ) : answerSet.submittedByEmail ?? (
                     // The form's email field is optional; an admin's edit has no sender.
-                    <Tooltip title={answerSet.channel === "admin_edit" ? undefined : "Follow-ups go to the airport's recipients."}>
+                    <Tooltip title={answerSet.channel === "admin_edit" ? undefined : "Follow-ups go to the airport's contacts."}>
                       <span className="font-normal text-slate-400">
                         {answerSet.channel === "admin_edit"
                           ? "No sender (entered by an admin)"

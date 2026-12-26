@@ -163,7 +163,7 @@ const FollowupsCard = ({ answerSet, meta, canReview }: { answerSet: AnswerSet; m
     try {
       if (pending.kind === "approve") {
         await pyservices.post(`${base}/approve`, { lockVersion: pending.lockVersion });
-        toast.success("Approved. It goes out in the next sending hours.");
+        toast.success("Approved. It goes out in a minute or two.");
       } else {
         await pyservices.post(`${base}/discard`, { reason, lockVersion: pending.lockVersion });
         toast.success("Follow-up discarded.");
@@ -204,6 +204,8 @@ const FollowupsCard = ({ answerSet, meta, canReview }: { answerSet: AnswerSet; m
 
   return (
     <Card
+      id="follow-ups"
+      className="scroll-mt-4"
       title="Follow-ups"
       extra={
         canDraft ? (
@@ -354,7 +356,7 @@ const FollowupsCard = ({ answerSet, meta, canReview }: { answerSet: AnswerSet; m
           onSubmit={submit}
           onClose={() => setPending(null)}
         >
-          <p className="text-sm">It goes out in the next sending hours.</p>
+          <p className="text-sm">It goes out right away, also outside the sending hours.</p>
           {pending.item.plannedAddresses && goesTo(pending.item)}
         </ActionModal>
       )}

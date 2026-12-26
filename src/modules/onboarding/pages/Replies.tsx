@@ -9,7 +9,7 @@ import PillNav from "../components/PillNav";
 import StatusTag from "../components/StatusTag";
 import ZohoSubmissionModal from "../components/ZohoSubmissionModal";
 import { useFillHeight } from "../fillHeight";
-import { errorText, formatDateTime, loadErrorText } from "../format";
+import { errorText, formatDateTime, loadErrorText, timeAgo } from "../format";
 import {
   folderName,
   MATCH_STATUSES,
@@ -42,16 +42,6 @@ const VIEWS: { value: View; label: string; statuses: string[] }[] = [
 const FORM_TITLES: Record<string, string> = {
   web_form: "Web form submission",
   zoho_form: "Zoho form submission",
-};
-
-/** "3 h ago", "2 days ago". */
-const timeAgo = (value: string): string => {
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
 };
 
 /** One mailbox folder's last check: a green dot when it works, red with the error when it keeps failing. */
@@ -224,7 +214,7 @@ const Replies = () => {
       {/* Title, the views in the middle, the actions on the right (as Emails). */}
       <div className="mb-5 mt-3 grid grid-cols-1 items-center gap-3 lg:grid-cols-[1fr_auto_1fr]">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-800">Replies</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-800">Received</h1>
           {total !== undefined && (
             <div className="text-xs text-slate-500">
               {total} {toMatch ? `repl${total === 1 ? "y" : "ies"} to match` : `repl${total === 1 ? "y" : "ies"}`}

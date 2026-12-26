@@ -18,6 +18,16 @@ export const formatDate = (value: string | number | null | undefined): string =>
 export const formatDateTime = (value: string | null | undefined): string =>
   value ? dateTimeFormat.format(new Date(value)) : "—";
 
+/** "3 h ago", "2 days ago". */
+export const timeAgo = (value: string): string => {
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+};
+
 export const formatValue = (value: AnswerValue | undefined): string => {
   if (value === true) return "Yes";
   if (value === false) return "No";

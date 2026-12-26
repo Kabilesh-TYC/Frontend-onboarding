@@ -1,4 +1,5 @@
 import { valueLabel } from "./meta";
+import type { Airport } from "./types";
 
 /** A calculated status value with its plain text and antd Tag colour. */
 export interface StatusLabel {
@@ -9,12 +10,12 @@ export interface StatusLabel {
 
 /** `answerStatus` (PRD API §4.2), in the order shown in filters and on the dashboard. */
 export const ANSWER_STATUSES: StatusLabel[] = [
-  { value: "in_review", label: "In review", color: "gold" },
-  { value: "awaiting_answer", label: "Awaiting answer", color: "blue" },
+  { value: "in_review", label: "Answers to review", color: "gold" },
+  { value: "awaiting_answer", label: "Waiting for answer", color: "blue" },
   { value: "up_to_date", label: "Up to date", color: "green" },
-  { value: "never_asked", label: "Never asked", color: "default" },
-  { value: "no_response", label: "No response", color: "orange" },
-  { value: "not_contactable", label: "Not contactable", color: "red" },
+  { value: "never_asked", label: "Not asked yet", color: "default" },
+  { value: "no_response", label: "No answer", color: "orange" },
+  { value: "not_contactable", label: "Can't be emailed", color: "red" },
 ];
 
 /** `mailingState` (PRD API §4.2). */
@@ -22,8 +23,8 @@ export const MAILING_STATES: StatusLabel[] = [
   { value: "scheduled", label: "Scheduled", color: "blue" },
   { value: "idle", label: "Nothing due", color: "default" },
   { value: "paused", label: "Paused", color: "orange" },
-  { value: "off", label: "Auto-mailing off", color: "default" },
-  { value: "no_recipient", label: "No recipient", color: "red" },
+  { value: "off", label: "Automatic emails off", color: "default" },
+  { value: "no_recipient", label: "No email address", color: "red" },
   { value: "not_contactable", label: "Not contactable", color: "red" },
   { value: "inactive", label: "Airport inactive", color: "default" },
   { value: "deleted", label: "Deleted", color: "default" },
@@ -31,14 +32,14 @@ export const MAILING_STATES: StatusLabel[] = [
 
 /** Mailing `blockers[].code` (PRD API §4.2): why nothing is sent right now. */
 export const BLOCKERS: StatusLabel[] = [
-  { value: "mailing_disabled", label: "Mailing switched off in Settings", color: "red" },
+  { value: "mailing_disabled", label: "Sending is switched off in Settings", color: "red" },
   { value: "inactive", label: "Airport inactive", color: "default" },
   { value: "not_contactable", label: "No email address", color: "red" },
-  { value: "auto_off", label: "Auto-mailing off", color: "default" },
+  { value: "auto_off", label: "Automatic emails off", color: "default" },
   { value: "paused", label: "Paused", color: "orange" },
-  { value: "no_to_recipient", label: "No To recipient", color: "red" },
-  { value: "outside_window", label: "Outside the sending window", color: "default" },
-  { value: "blackout_date", label: "Blackout date", color: "default" },
+  { value: "no_to_recipient", label: "No working email address", color: "red" },
+  { value: "outside_window", label: "Outside the sending hours", color: "default" },
+  { value: "blackout_date", label: "Day off", color: "default" },
   { value: "daily_limit_reached", label: "Today's sending limit reached", color: "orange" },
   { value: "max_reminders_reached", label: "All reminders sent", color: "default" },
 ];
@@ -46,7 +47,7 @@ export const BLOCKERS: StatusLabel[] = [
 /** `mailing.pauseCode` (ck_oam_pause_code). */
 export const PAUSE_CODES: StatusLabel[] = [
   { value: "admin", label: "Paused by an admin", color: "orange" },
-  { value: "no_to_recipient", label: "No To recipient", color: "red" },
+  { value: "no_to_recipient", label: "No working email address", color: "red" },
   { value: "restored", label: "Restored after deletion", color: "orange" },
   { value: "no_response", label: "No response after all reminders", color: "orange" },
 ];
@@ -54,13 +55,13 @@ export const PAUSE_CODES: StatusLabel[] = [
 /** Cycle `purpose` and `status` (ck_ocy_purpose, ck_ocy_status). */
 export const CYCLE_PURPOSES: StatusLabel[] = [
   { value: "first_request", label: "First request", color: "default" },
-  { value: "revalidation", label: "Revalidation", color: "default" },
+  { value: "revalidation", label: "Repeat request", color: "default" },
 ];
 export const CYCLE_STATUSES: StatusLabel[] = [
-  { value: "awaiting_answer", label: "Awaiting answer", color: "blue" },
+  { value: "awaiting_answer", label: "Waiting for answer", color: "blue" },
   { value: "answer_received", label: "Answer received", color: "green" },
   { value: "closed", label: "Closed", color: "default" },
-  { value: "no_response", label: "No response", color: "orange" },
+  { value: "no_response", label: "No answer", color: "orange" },
   { value: "cancelled", label: "Cancelled", color: "default" },
 ];
 
@@ -154,7 +155,7 @@ export const REPLY_KINDS: StatusLabel[] = [
 /** What was done with each address of a forward request (B66). */
 export const FORWARD_OUTCOMES: StatusLabel[] = [
   { value: "forwarded", label: "Request sent to them", color: "green" },
-  { value: "already_recipient", label: "Already a recipient", color: "default" },
+  { value: "already_recipient", label: "Already a contact", color: "default" },
   { value: "invalid", label: "Not a valid address", color: "red" },
   { value: "limit_reached", label: "Limit reached", color: "orange" },
 ];
@@ -196,14 +197,24 @@ function find(list: StatusLabel[], value: string): StatusLabel {
 
 export const answerStatusLabel = (value: string): StatusLabel => find(ANSWER_STATUSES, value);
 
-export const mailingStateLabel = (value: string): StatusLabel => find(MAILING_STATES, value);
+/**
+ * What keeps an airport from being emailed, beside its answer status (B123), or null: an inactive airport, addresses
+ * that are missing or bounce, or a pause. One marked "can't be emailed" already says so in its status.
+ */
+export const airportProblem = (airport: Pick<Airport, "isActive" | "emailContactable" | "recipients"> & { mailing: { state: string; pauseCode: string | null } }): string | null => {
+  if (!airport.isActive) return "Inactive";
+  if (!airport.emailContactable) return null;
+  if (airport.recipients.to === 0) return airport.recipients.bounced > 0 ? "Emails bounce" : "No email address";
+  if (airport.mailing.state === "paused" && airport.mailing.pauseCode) return find(PAUSE_CODES, airport.mailing.pauseCode).label;
+  return airport.recipients.bounced > 0 ? "One address bounces" : null;
+};
 
 /** "Request" / "Reminder" for `nextSendKind`. */
 export const sendKindLabel = (kind: string | null): string => (kind ? valueLabel(kind) : "Email");
 
 /** An airport's next email: a request to one that was emailed before asks it to confirm its data again. */
 export const nextEmailLabel = (mailing: { nextSendKind: string | null; lastSentAt: string | null }): string =>
-  mailing.nextSendKind === "request" && mailing.lastSentAt ? "Revalidation" : sendKindLabel(mailing.nextSendKind);
+  mailing.nextSendKind === "request" && mailing.lastSentAt ? "Repeat request" : sendKindLabel(mailing.nextSendKind);
 
 /** Microsoft 365 folders read by the inbox reader (PyServices B108), by their Graph well-known names. */
 const MAILBOX_FOLDERS: Record<string, string> = { inbox: "Inbox", junkemail: "Junk Email" };

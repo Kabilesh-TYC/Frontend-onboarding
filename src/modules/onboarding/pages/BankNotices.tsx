@@ -10,7 +10,7 @@ import ActionModal from "../components/ActionModal";
 import EmailPreview from "../components/EmailPreview";
 import PillNav from "../components/PillNav";
 import { ANSWER_SET_SECTIONS } from "../flagLinks";
-import { errorText, formatDateTime, loadErrorText } from "../format";
+import { errorText, formatDateTime, loadErrorText, timeAgo } from "../format";
 import { optionLabel, useMeta, valueLabel } from "../meta";
 import { bankNoticeListQuery } from "../queries/bankNotices";
 import type { BankNoticeItem, EmailDetail } from "../types";
@@ -46,16 +46,6 @@ const ACTION_ERRORS: Record<string, string> = {
   wrong_state: "This notice is no longer waiting for approval. Close this and look again.",
   not_mailable:
     "This airport cannot be emailed now: it is deleted, inactive or not contactable, or none of its main addresses works.",
-};
-
-/** "3 h ago", "2 days ago". */
-const timeAgo = (value: string): string => {
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
 };
 
 /** An approve or discard waiting for its modal, with the email's lockVersion read from GET /emails/{id}. */
@@ -114,7 +104,7 @@ const BankNotices = () => {
     try {
       if (pending.kind === "approve") {
         await pyservices.post(`${base}/approve`, { lockVersion: pending.lockVersion });
-        toast.success("Approved. It goes out in the next sending hours.");
+        toast.success("Approved. It goes out in a minute or two.");
       } else {
         await pyservices.post(`${base}/discard`, { reason, lockVersion: pending.lockVersion });
         toast.success("Notice discarded.");
@@ -328,7 +318,7 @@ const BankNotices = () => {
           onClose={() => setPending(null)}
         >
           <p className="text-sm">
-            It goes out in the next sending hours to {pending.notice.recipients.to} To and {pending.notice.recipients.cc} CC
+            It goes out right away to {pending.notice.recipients.to} To and {pending.notice.recipients.cc} CC
             address{pending.notice.recipients.cc === 1 ? "" : "es"}.
           </p>
         </ActionModal>

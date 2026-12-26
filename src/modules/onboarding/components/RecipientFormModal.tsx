@@ -108,7 +108,7 @@ const RecipientFormModal = ({
 
   return (
     <ActionModal
-      title={recipient ? `Edit ${recipient.email}` : "Add recipient"}
+      title={recipient ? `Edit ${recipient.email}` : "Add contact"}
       okText={recipient ? "Save" : "Add"}
       reason={recipient ? "optional" : "none"}
       okDisabled={invalid || (recipient !== null && Object.keys(changes).length === 0)}
@@ -143,7 +143,7 @@ const RecipientFormModal = ({
       </Field>
       {phoneInvalid && <div className="text-xs text-red-600">6–19 digits, spaces, ( ) or -, optionally starting with +.</div>}
       {!recipient && canSetMailRole && (
-        <Field label="Mail role (optional; empty = To for an APD, else CC)">
+        <Field label="Emailed as (optional; empty = To for an APD, else CC)">
           <Select className="w-full" allowClear value={mailRole} options={mailRoles} onChange={setMailRole} />
         </Field>
       )}

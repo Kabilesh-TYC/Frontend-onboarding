@@ -16,6 +16,8 @@ import { bounceWords } from "../bounce";
 import { formatBytes, formatDateTime, loadErrorText } from "../format";
 import { EMAIL_KINDS, labelOf } from "../labels";
 import { valueLabel } from "../meta";
+import { airportQuery } from "../queries/airports";
+import { dashboardQuery } from "../queries/dashboard";
 import { emailQuery } from "../queries/emails";
 import type { EmailAddress, EmailDetail as Email, UserRef } from "../types";
 import { useRefreshAll } from "../queryClient";
@@ -76,6 +78,8 @@ const errorWords = (error: string): string => {
   if (error === "withdrawn: airport not mailable") return "Withdrawn: the airport could not be emailed.";
   if (error === "withdrawn: cycle closed") return "Withdrawn: its request was already closed.";
   if (error === "withdrawn: cycle cancelled") return "Withdrawn: its request was cancelled.";
+  if (error === "withdrawn: answers replaced") return "Withdrawn: newer answers replaced the ones it was about.";
+  if (error === "withdrawn: recipients changed") return "Withdrawn: the airport's contacts changed.";
   if (error === "withdrawn: recipient not usable") return "Withdrawn: the colleague can no longer be emailed.";
   if (error.startsWith("render_failed")) return "The email could not be built from its template.";
   if (/^(send|smtp) temporary/.test(error)) return "The mail server was busy; it is tried again.";
@@ -84,6 +88,9 @@ const errorWords = (error: string): string => {
   if (code) return `The mail server refused it (code ${code[1]}).`;
   return "Something went wrong while sending.";
 };
+
+/** Taken back by the app before it went out (e.g. its request was closed): not a fault. */
+const isWithdrawn = (email: Email): boolean => email.status === "failed" && (email.lastError?.startsWith("withdrawn") ?? false);
 
 const userName = (user: UserRef | null): string | null => (user ? (user.name ?? null) : null);
 
@@ -108,10 +115,10 @@ const steps = (email: Email): { at: string; color: string; text: ReactNode }[] =
     { at: email.sentAt, color: "green", text: "Sent" },
     {
       at: email.failedAt,
-      color: "red",
+      color: isWithdrawn(email) ? "gray" : "red",
       text: (
         <>
-          Could not be sent
+          {isWithdrawn(email) ? "Not sent" : "Could not be sent"}
           {email.lastError && <span className="block text-xs text-red-600">{errorWords(email.lastError)}</span>}
         </>
       ),
@@ -145,6 +152,22 @@ const steps = (email: Email): { at: string; color: string; text: ReactNode }[] =
   return list.filter((step): step is { at: string; color: string; text: ReactNode } => step.at !== null);
 };
 
+/** When a queued email goes out, or what it waits for (B122: what a person asked for ignores the sending hours). */
+const WaitingNote = ({ email }: { email: Email }) => {
+  const { data: dashboard } = useQuery(dashboardQuery());
+  const { data: airport } = useQuery(airportQuery(email.airport.id));
+  if (!dashboard || !airport) return null;
+  const { enabled, windowOpen, nextWindowAt } = dashboard.mailing;
+  const message = !enabled
+    ? "Sending is switched off in Settings. This email goes out once it is on again."
+    : airport.mailing.pauseCode && airport.mailing.blockers.some((blocker) => blocker.code === "paused")
+      ? "Emails to this airport are paused. This email goes out once they are resumed."
+      : !email.settingsSnapshot.ignoreWindow && !windowOpen
+        ? `Waiting for the sending hours. It goes out from ${formatDateTime(nextWindowAt)}.`
+        : "It goes out in a minute or two, unless today's sending limit is reached.";
+  return <Alert type="info" showIcon message={message} />;
+};
+
 /**
  * PRD API §10.2 GET /emails/{id} with its addresses and bounces, the §10.3 preview (EmailPreview: sandboxed HTML or text, B72),
  * and with `airport_mailing.edit` §10.5 Send again (requeue; `unknown` / `failed`) and §10.4 Mark as sent (`unknown`),
@@ -166,7 +189,7 @@ const EmailDetail = () => {
     try {
       if (pending === "requeue") {
         await pyservices.post(`${base}/requeue`, body);
-        toast.success("It goes out again in the next sending hours.");
+        toast.success("It goes out again in a minute or two.");
       } else {
         await pyservices.post(`${base}/mark-sent`, body);
         toast.success("Marked as sent.");
@@ -192,7 +215,7 @@ const EmailDetail = () => {
                 <div className="min-w-0">
                   <h1 className="text-xl font-semibold text-slate-800">{email.subject || "(no subject)"}</h1>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                    <EmailStatusTag status={email.status} recipients={email.recipients} />
+                    {isWithdrawn(email) ? <Tag>Withdrawn</Tag> : <EmailStatusTag status={email.status} recipients={email.recipients} />}
                     <span>
                       {kindText(email)} to{" "}
                       <Link to={`/onboarding/airports/${email.airport.id}`}>
@@ -212,6 +235,7 @@ const EmailDetail = () => {
                 </div>
               </div>
 
+              {email.status === "queued" && <WaitingNote email={email} />}
               {email.status === "unknown" && (
                 <Alert
                   type="warning"
@@ -370,7 +394,7 @@ const EmailDetail = () => {
             type="warning"
             showIcon
             className="!mb-3"
-            message="It goes out in the next sending hours with the same links. If an earlier try did arrive, the airport gets it twice."
+            message="It goes out right away with the same links. If an earlier try did arrive, the airport gets it twice."
           />
         </ActionModal>
       )}

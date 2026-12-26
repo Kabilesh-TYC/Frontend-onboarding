@@ -3,21 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, type LucideIcon } from "lucide-react";
 import { TONES, type Tone } from "../tones";
 
-/** The pieces the airport page's overview cards are built from: tinted tiles and chips, and facts with a label above. */
-
-/**
- * A status at a glance: a small caption over an icon and its value, tinted by what it means. On phones the tiles stack,
- * each one line with the caption at the left.
- */
-export const StatusTile = ({ caption, value, tone, icon: Icon }: { caption: string; value: ReactNode; tone: Tone; icon: LucideIcon }) => (
-  <div className={`flex min-w-0 items-center justify-between gap-3 rounded-lg px-3 py-2 ring-1 sm:block ${TONES[tone]}`}>
-    <div className="text-xs opacity-80">{caption}</div>
-    <div className="flex items-start gap-1.5 text-sm font-medium leading-5 sm:mt-0.5">
-      <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      <span className="min-w-0">{value}</span>
-    </div>
-  </div>
-);
+/** The pieces the airport page's cards are built from: tinted chips, and facts with a label above. */
 
 /** A small tinted label, e.g. one reason mailing is held. */
 export const Chip = ({ tone, children }: { tone: Tone; children: ReactNode }) => (

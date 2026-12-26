@@ -17,10 +17,10 @@ import AirportsList from "./pages/AirportsList";
 import AnswerSetDetail from "./pages/AnswerSetDetail";
 import BankNotices from "./pages/BankNotices";
 import EmailDetail from "./pages/EmailDetail";
+import Dashboard from "./pages/Dashboard";
 import Emails from "./pages/Emails";
 import Exports from "./pages/Exports";
 import History from "./pages/History";
-import OnboardingDashboard from "./pages/Dashboard";
 import ImportPage from "./pages/Import";
 import ImportDetail from "./pages/ImportDetail";
 import NoAccess from "./pages/NoAccess";
@@ -28,6 +28,17 @@ import Replies from "./pages/Replies";
 import ReplyDetail from "./pages/ReplyDetail";
 import ReviewQueue from "./pages/ReviewQueue";
 import Settings from "./pages/Settings";
+import Todo from "./pages/Todo";
+import { useTodo } from "./todo";
+
+/** One entry of the menu: `paths` are the pages it stays lit on, `count` the number beside it. */
+interface MenuEntry {
+  to: string;
+  label: string;
+  paths: string[];
+  count?: number;
+  tabs?: { to: string; label: string }[];
+}
 
 /** The setting groups an admin may see (§17); a confirmed superadmin sees every key. */
 const SETTINGS_PERMISSIONS = ["mailing.toggle", "mailing_settings.edit", "ai_settings.edit"];
@@ -97,19 +108,32 @@ const OnboardingLayout = () => {
   const canExports = isSuperadmin || permissions.includes("data.export"); // B49: data.export, or the bank export
   const canAiUsage = permissions.includes("ai_spend.view"); // B52
 
-  const menu = [
-    { to: "/onboarding", label: "Dashboard", end: true },
-    // B85, B86: the imports and the Exports page are reached from the Airports page, so that tab stays lit on them.
-    { to: "/onboarding/airports", label: "Airports", end: false, also: ["/onboarding/import", "/onboarding/exports"] },
-    { to: "/onboarding/emails", label: "Emails", end: false },
-    { to: "/onboarding/review", label: "Review queue", end: false },
-    { to: "/onboarding/replies", label: "Replies", end: false },
-    { to: "/onboarding/bank-notices", label: "Bank notices", end: false },
-    ...(canHistory ? [{ to: "/onboarding/history", label: "History", end: false }] : []),
-    ...(canAiUsage ? [{ to: "/onboarding/ai-usage", label: "AI usage", end: false }] : []),
-    ...(canSettings ? [{ to: "/onboarding/settings", label: "Settings", end: false }] : []),
-    ...(isSuperadmin ? [{ to: "/onboarding/access", label: "Access", end: false }] : []),
+  const { count: todoCount } = useTodo(status === "ready");
+
+  // B123: six entries. An entry's `tabs` are its pages, shown as tabs under the header while one of them is open.
+  const settingsTabs = [
+    ...(canSettings ? [{ to: "/onboarding/settings", label: "Settings" }] : []),
+    ...(isSuperadmin ? [{ to: "/onboarding/access", label: "Access" }] : []),
+    ...(canAiUsage ? [{ to: "/onboarding/ai-usage", label: "AI usage" }] : []),
   ];
+  const emailTabs = [
+    { to: "/onboarding/emails", label: "Sent by us" },
+    { to: "/onboarding/replies", label: "Received" },
+  ];
+  const menu: MenuEntry[] = [
+    { to: "/onboarding", label: "Dashboard", paths: [] },
+    // The lists and pages where the work is done are opened from To do, so that entry stays lit on them.
+    { to: "/onboarding/todo", label: "To do", count: todoCount, paths: ["/onboarding/todo", "/onboarding/review", "/onboarding/answer-sets", "/onboarding/bank-notices"] },
+    // B85, B86: the imports and the Exports page are reached from the Airports page.
+    { to: "/onboarding/airports", label: "Airports", paths: ["/onboarding/airports", "/onboarding/import", "/onboarding/exports"] },
+    { to: "/onboarding/emails", label: "Emails", paths: emailTabs.map((tab) => tab.to), tabs: emailTabs },
+    ...(canHistory ? [{ to: "/onboarding/history", label: "History", paths: ["/onboarding/history"] }] : []),
+    ...(settingsTabs.length > 0
+      ? [{ to: settingsTabs[0].to, label: canSettings ? "Settings" : settingsTabs[0].label, paths: settingsTabs.map((tab) => tab.to), tabs: settingsTabs }]
+      : []),
+  ];
+  const current = menu.find((entry) => pathname.replace(/\/$/, "") === entry.to || entry.paths.some((path) => pathname.startsWith(path)));
+  const tabs = current?.tabs?.some((tab) => tab.to === pathname) && current.tabs.length > 1 ? current.tabs : null;
 
   return (
     <ButtonStyle>
@@ -133,25 +157,42 @@ const OnboardingLayout = () => {
           </div>
           {me && (
             <nav className="flex flex-wrap gap-1 px-4 md:px-6">
-              {menu.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  className={({ isActive }) =>
-                    `rounded-t-lg px-4 py-2 text-sm font-medium ${
-                      isActive || (item.also ?? []).some((path) => pathname.startsWith(path))
-                        ? "bg-[#e9eff8] text-brand-900"
-                        : "text-brand-50 hover:bg-white/10"
-                    }`
-                  }
+              {menu.map((entry) => (
+                <Link
+                  key={entry.label}
+                  to={entry.to}
+                  aria-current={entry === current ? "page" : undefined}
+                  className={`flex items-center gap-2 rounded-t-lg px-4 py-2 text-sm font-medium ${
+                    entry === current ? "bg-[#e9eff8] text-brand-900" : "text-brand-50 hover:bg-white/10"
+                  }`}
                 >
-                  {item.label}
-                </NavLink>
+                  {entry.label}
+                  {!!entry.count && (
+                    <span className="rounded-full bg-amber-400 px-1.5 text-xs font-semibold leading-5 text-slate-900">{entry.count}</span>
+                  )}
+                </Link>
               ))}
             </nav>
           )}
         </header>
+
+        {me && tabs && (
+          <nav aria-label={current?.label} className="flex flex-wrap gap-x-6 border-b border-slate-300 px-4 pt-3 md:px-6">
+            {tabs.map((tab) => (
+              <NavLink
+                key={tab.to}
+                to={tab.to}
+                className={({ isActive }) =>
+                  `-mb-px border-b-2 pb-2 text-sm font-medium ${
+                    isActive ? "border-brand-600 !text-brand-700" : "border-transparent !text-slate-600 hover:!text-slate-900"
+                  }`
+                }
+              >
+                {tab.label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
 
         <main>
           {status === "loading" && (
@@ -177,7 +218,8 @@ const OnboardingLayout = () => {
           {me && (
             <AccessContext.Provider value={access}>
               <Routes>
-                <Route index element={<OnboardingDashboard />} />
+                <Route index element={<Dashboard />} />
+                <Route path="todo" element={<Todo />} />
                 <Route path="airports" element={<AirportsList />} />
                 <Route path="airports/:id" element={<AirportDetail />} />
                 <Route path="emails" element={<Emails />} />

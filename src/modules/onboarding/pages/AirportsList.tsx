@@ -8,7 +8,7 @@ import { useAirportSearch } from "../airportSearch";
 import AirportCreateModal from "../components/AirportCreateModal";
 import PillNav from "../components/PillNav";
 import { formatDateTime, loadErrorText } from "../format";
-import { ANSWER_STATUSES, MAILING_STATES, answerStatusLabel, mailingStateLabel, sendKindLabel } from "../labels";
+import { ANSWER_STATUSES, MAILING_STATES, airportProblem, answerStatusLabel, sendKindLabel } from "../labels";
 import { useMeta } from "../meta";
 import { airportListQuery } from "../queries/airports";
 import { LIFT, TABLE_HEAD, TABLE_THEME } from "../surface";
@@ -169,8 +169,8 @@ const AirportsList = () => {
       allowClear
       variant="borderless"
       className={width}
-      aria-label="Answer status"
-      placeholder="Answer status"
+      aria-label="Status"
+      placeholder="Status"
       maxTagCount="responsive"
       value={answerStatus}
       onChange={chooseAnswerStatus}
@@ -183,8 +183,8 @@ const AirportsList = () => {
       allowClear
       variant="borderless"
       className={width}
-      aria-label="Mailing"
-      placeholder="Mailing"
+      aria-label="Automatic emails"
+      placeholder="Automatic emails"
       maxTagCount="responsive"
       value={mailingState}
       onChange={(value: string[]) => updateParams({ mailingState: value.join(",") || null, page: null })}
@@ -256,28 +256,26 @@ const AirportsList = () => {
             ),
           },
           {
-            title: "Answers",
-            dataIndex: "answerStatus",
-            render: (value: string) => {
-              const status = answerStatusLabel(value);
-              return <Tag color={status.color}>{status.label}</Tag>;
-            },
-          },
-          {
-            title: "Mailing",
-            key: "mailing",
+            title: "Status",
+            key: "status",
+            // One status; under it what keeps us from emailing the airport, else its next email.
             render: (_, row) => {
-              const state = mailingStateLabel(row.mailing.state);
+              const status = answerStatusLabel(row.answerStatus);
+              const problem = airportProblem(row);
               return (
                 <div>
-                  <Tag color={state.color}>{state.label}</Tag>
-                  {row.mailing.nextSendDueAt && (
-                    <div className="mt-1 text-xs text-slate-500">
-                      {sendKindLabel(row.mailing.nextSendKind)} on {formatDateTime(row.mailing.nextSendDueAt)}
+                  <Tag color={status.color}>{status.label}</Tag>
+                  {problem ? (
+                    <div className="mt-1 text-xs font-medium text-red-600">
+                      {problem}
+                      {row.mailing.pausedUntil && ` until ${formatDateTime(row.mailing.pausedUntil)}`}
                     </div>
-                  )}
-                  {row.mailing.pausedUntil && (
-                    <div className="mt-1 text-xs text-slate-500">Until {formatDateTime(row.mailing.pausedUntil)}</div>
+                  ) : (
+                    row.mailing.nextSendDueAt && (
+                      <div className="mt-1 text-xs text-slate-500">
+                        {sendKindLabel(row.mailing.nextSendKind)} on {formatDateTime(row.mailing.nextSendDueAt)}
+                      </div>
+                    )
                   )}
                 </div>
               );
@@ -293,7 +291,7 @@ const AirportsList = () => {
               value ? formatDateTime(value) : <span className="text-slate-400">Never</span>,
           },
           {
-            title: "Recipients",
+            title: "Contacts",
             key: "recipients",
             render: (_, row) => (
               <div className="whitespace-nowrap">

@@ -550,7 +550,7 @@ const ReplyDetail = () => {
         >
           <p className="text-sm">
             {reply.kind === "forward_request"
-              ? "It is handled again in the next mailbox check: addresses that are already recipients are skipped."
+              ? "It is handled again in the next mailbox check: addresses that are already contacts are skipped."
               : "Its answers are read again in the next mailbox check, with AI if the rules find too few."}
           </p>
           {reply.kind !== "reply" && (

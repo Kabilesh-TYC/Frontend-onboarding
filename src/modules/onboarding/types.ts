@@ -604,7 +604,7 @@ export interface EmailAddress {
   bounceReason: string | null;
 }
 
-/** The EmailDetail fields the pages use (§4.4; `settingsSnapshot` is not shown). */
+/** The EmailDetail fields the pages use (§4.4). */
 export interface EmailDetail extends EmailListItem {
   addresses: EmailAddress[];
   approvedBy: UserRef | null;
@@ -617,6 +617,7 @@ export interface EmailDetail extends EmailListItem {
   sendingStartedAt: DateTime | null;
   lastError: string | null;
   htmlSizeBytes: number | null;
+  settingsSnapshot: { ignoreWindow?: boolean };
   /** B66: kind forward only. */
   forward: { recipientId: Id; inboundEmailId: Id } | null;
   lockVersion: number;

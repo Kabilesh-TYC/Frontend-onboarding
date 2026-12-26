@@ -8,7 +8,7 @@ import { useCan } from "../access";
 import PillNav from "../components/PillNav";
 import StatusTag from "../components/StatusTag";
 import { useFillHeight } from "../fillHeight";
-import { formatDateTime, loadErrorText } from "../format";
+import { formatDateTime, loadErrorText, timeAgo } from "../format";
 import { ANSWER_SET_STATUSES, CHANNELS, labelOf, PARSE_METHODS } from "../labels";
 import { answerSetListQuery } from "../queries/answerSets";
 import type { AnswerSetListItem } from "../types";
@@ -31,17 +31,6 @@ const FLAG_FILTERS = [
 ] as const;
 
 type FlagFilter = (typeof FLAG_FILTERS)[number]["key"];
-
-/** "3 h ago", "2 days ago" — how long an answer has waited. */
-const timeAgo = (value: string | null): string => {
-  if (!value) return "";
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
-};
 
 /**
  * PRD API §11.2 — GET /answer-sets. "Waiting for review" (status needs_review, oldest submitted first) is the queue;
@@ -128,7 +117,7 @@ const ReviewQueue = () => {
       {/* Title, the views in the middle, the actions on the right (as Emails). */}
       <div className="mb-5 mt-3 grid grid-cols-1 items-center gap-3 lg:grid-cols-[1fr_auto_1fr]">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-800">Review queue</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-800">Answers</h1>
           {total !== undefined && (
             <div className="text-xs text-slate-500">
               {waiting

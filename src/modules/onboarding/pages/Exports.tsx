@@ -7,7 +7,7 @@ import { useAirportSearch } from "../airportSearch";
 import BackButton from "../components/BackButton";
 import ExportButton from "../components/ExportButton";
 import { errorText } from "../format";
-import { answerStatusLabel, mailingStateLabel } from "../labels";
+import { answerStatusLabel, labelOf, MAILING_STATES } from "../labels";
 import { dispositionFilename, postBlob, saveBlob } from "../raw";
 import type { Option } from "../types";
 import ToggleSwitch from "../components/ToggleSwitch";
@@ -25,7 +25,7 @@ const filterText = (filters: Record<string, string>): string =>
       ? `answers: ${filters.answerStatus.split(",").map((value) => answerStatusLabel(value).label).join(", ")}`
       : "",
     filters.mailingState
-      ? `mailing: ${filters.mailingState.split(",").map((value) => mailingStateLabel(value).label).join(", ")}`
+      ? `automatic emails: ${filters.mailingState.split(",").map((value) => labelOf(MAILING_STATES, value).label).join(", ")}`
       : "",
     filters.deleted === "only" ? "deleted airports only" : "",
   ]
@@ -143,11 +143,11 @@ const Exports = () => {
               </div>
             </Card>
 
-            <Card title="Recipients" size="small" className="flex flex-col shadow-sm" classNames={{ body: "flex flex-1 flex-col" }}>
+            <Card title="Contacts" size="small" className="flex flex-col shadow-sm" classNames={{ body: "flex flex-1 flex-col" }}>
               <p className="text-sm text-slate-600">Everyone the airports' emails go to, sorted by ICAO code.</p>
               {can("records.delete") && (
                 <label className="mt-2 flex items-center gap-2 text-sm text-slate-600">
-                  <ToggleSwitch size="small" checked={includeDeleted} onChange={setIncludeDeleted} /> Also include deleted recipients
+                  <ToggleSwitch size="small" checked={includeDeleted} onChange={setIncludeDeleted} /> Also include deleted contacts
                 </label>
               )}
               <div className="mt-auto pt-4">

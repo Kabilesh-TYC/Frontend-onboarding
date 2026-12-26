@@ -1,6 +1,6 @@
 import { useState } from "react";
 import dayjs, { type Dayjs } from "dayjs";
-import { Button, Card, DatePicker, InputNumber, Radio, Space, Tooltip } from "antd";
+import { Button, Card, DatePicker, InputNumber, Radio, Space } from "antd";
 import { CalendarClock, CalendarOff, Mail, PauseCircle, Repeat, Send } from "lucide-react";
 import { formatDate, formatDateTime } from "../format";
 import { BLOCKERS, labelOf, nextEmailLabel, PAUSE_CODES } from "../labels";
@@ -20,7 +20,6 @@ interface MailingCardProps {
   requestOpen: boolean;
   /** Pause/resume, the automatic-mailing switch and the interval (`mailing.edit` on a live airport). */
   canEdit: boolean;
-  canSendReminder: boolean;
   /** The switch's new value while its save runs, else null. */
   autoMailingSaving: boolean | null;
   /** Asks before switching automatic mailing on or off. */
@@ -29,17 +28,8 @@ interface MailingCardProps {
   onIntervalSave: (override: number | null, reason: string, lockVersion: number) => Promise<void>;
   /** Saves the next email's day and the airport's reminders (only what changed) with the optional reason. */
   onNextEmailSave: (change: NextEmailChange, reason: string, lockVersion: number) => Promise<void>;
-  onAction: (action: "pause" | "resume" | "reminder") => void;
+  onAction: (action: "pause" | "resume") => void;
 }
-
-/**
- * Blockers that make §9.8 send-reminder refuse for certain (the same checks, mailing.py `send_reminder`), with why the
- * button is off. Others (a pause, the sending window) are left to the server's answer.
- */
-const REMINDER_BLOCKS: Record<string, string> = {
-  no_to_recipient: "No working To address: the last one bounced or was removed. Fix it under Recipients first.",
-  mailing_disabled: "Mailing is switched off in Settings.",
-};
 
 /** Blockers that clear by themselves; worth a mention only when the next email is due before they do. */
 const PASSING_BLOCKS = ["outside_window", "blackout_date", "daily_limit_reached"];
@@ -60,7 +50,6 @@ const MailingCard = ({
   sending,
   requestOpen,
   canEdit,
-  canSendReminder,
   autoMailingSaving,
   onAutoMailingChange,
   onIntervalSave,
@@ -72,10 +61,9 @@ const MailingCard = ({
   const planned = Boolean(mailing.nextSendDueAt);
   const blockers = mailing.blockers.filter((blocker) => holdsBack(blocker, mailing.nextSendDueAt));
   const pause = mailing.pauseCode ? labelOf(PAUSE_CODES, mailing.pauseCode) : null;
-  const reminderBlock = mailing.blockers.map((blocker) => REMINDER_BLOCKS[blocker.code]).find(Boolean) ?? null;
   return (
     <Card
-      title="Mailing"
+      title="Emails to this airport"
       className="flex h-full flex-col"
       styles={{ body: CARD_BODY }}
       extra={
@@ -90,13 +78,6 @@ const MailingCard = ({
                 Pause
               </Button>
             ))}
-          {canSendReminder && (
-            <Tooltip title={reminderBlock}>
-              <Button size="small" type="primary" disabled={Boolean(reminderBlock)} onClick={() => onAction("reminder")}>
-                Send reminder
-              </Button>
-            </Tooltip>
-          )}
         </Space>
       }
     >
@@ -158,7 +139,7 @@ const MailingCard = ({
           <div className="divide-y divide-slate-200">
             <LinkRow
               icon={Send}
-              caption="Automatic mailing"
+              caption="Automatic emails"
               value={autoOn ? "On" : "Off"}
               control={
                 canEdit && (
@@ -166,7 +147,7 @@ const MailingCard = ({
                     checked={autoOn}
                     onChange={onAutoMailingChange}
                     disabled={autoMailingSaving !== null}
-                    ariaLabel="Automatic mailing"
+                    ariaLabel="Automatic emails"
                   />
                 )
               }
@@ -175,7 +156,7 @@ const MailingCard = ({
             <LinkRow
               to={`/onboarding/emails?airportId=${airportId}`}
               icon={Mail}
-              caption="Emails of this airport"
+              caption="All emails of this airport"
               value={
                 mailing.lastSentAt ? (
                   `Last sent ${formatDateTime(mailing.lastSentAt)}`
@@ -233,7 +214,7 @@ const IntervalRow = ({
     <>
       <LinkRow
         icon={Repeat}
-        caption="Revalidation on"
+        caption="Ask again"
         value={
           <>
             {when}
@@ -243,7 +224,7 @@ const IntervalRow = ({
             )}
           </>
         }
-        control={canEdit && <ChangeButton label="Change when the revalidation request goes out" onClick={() => setEditing(true)} />}
+        control={canEdit && <ChangeButton label="Change when we ask again" onClick={() => setEditing(true)} />}
       />
       {editing && <IntervalModal mailing={mailing} requestOpen={requestOpen} onSave={onSave} onClose={() => setEditing(false)} />}
     </>
@@ -283,7 +264,7 @@ const IntervalModal = ({
 
   return (
     <ActionModal
-      title="Revalidation"
+      title="Ask again"
       reason="optional"
       okDisabled={next === mailing.intervalDaysOverride || (mode !== "default" && !days)}
       onSubmit={(reason) => onSave(next, reason, openedVersion)}
