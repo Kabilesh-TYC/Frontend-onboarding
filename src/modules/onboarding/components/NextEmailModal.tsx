@@ -118,7 +118,7 @@ const NextEmailModal = ({
 
   return (
     <ActionModal
-      title={kind === "revalidation" ? "Next repeat request" : kind ? "Next email" : "Reminders"}
+      title={kind === "revalidation" ? "Next Revalidation Email" : kind ? "Next email" : "Reminders"}
       reason="optional"
       width={560}
       okDisabled={!Object.keys(change).length}

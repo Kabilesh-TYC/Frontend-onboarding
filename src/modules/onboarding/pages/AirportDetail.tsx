@@ -1,19 +1,18 @@
-import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Card, Dropdown, Input, Modal, Select, Space, Spin, Table, Tag, Tooltip, type MenuProps } from "antd";
 import toast from "react-hot-toast";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import pyservices from "../../../pyservices/client";
 import { useCan } from "../access";
 import Breadcrumbs from "../components/Breadcrumbs";
-import PillNav from "../components/PillNav";
+import SectionNav from "../components/SectionNav";
 import ActionModal from "../components/ActionModal";
 import BounceReason from "../components/BounceReason";
 import ContactHistory from "../components/ContactHistory";
 import ManualEntryPanel from "../components/ManualEntryPanel";
 import AirportInfoCard from "../components/AirportInfoCard";
 import type { AirportCreatedState } from "../components/AirportCreateModal";
-import AirportStatusBar from "../components/AirportStatusBar";
 import AirportDetailsCard from "../components/AirportDetailsCard";
 import AirportEditModal from "../components/AirportEditModal";
 import MailingCard from "../components/MailingCard";
@@ -56,8 +55,8 @@ import { useRefreshAll } from "../queryClient";
 type Action = "pause" | "resume" | "reminder";
 
 const ACTION_TITLES: Record<Action, string> = {
-  pause: "Pause emails",
-  resume: "Resume emails",
+  pause: "Pause mailing",
+  resume: "Resume mailing",
   reminder: "Send reminder",
 };
 
@@ -84,11 +83,11 @@ const RESTORE_ERRORS: Record<string, string> = {
   wrong_state: "The airport is not deleted.",
 };
 const START_ERRORS: Record<string, string> = {
-  not_mailable: "The airport is inactive or can't be emailed.",
-  cycle_open: "A request to this airport is already open.",
-  paused: "Emails to this airport are paused. Resume them first.",
-  no_to_recipient: "The airport has no working email address. Add one under Contacts first.",
-  mailing_disabled: "Sending is switched off in Settings.",
+  not_mailable: "The airport is inactive or not email contactable.",
+  cycle_open: "The airport already has an open cycle.",
+  paused: "Mailing of this airport is paused. Resume it first.",
+  no_to_recipient: "The airport has no usable To recipient.",
+  mailing_disabled: "Mailing is switched off in Settings.",
   daily_limit: "Today's sending limit would be passed. Try again tomorrow.",
 };
 /** After an email is queued here, how often and for how long the airport is read again until the worker has sent it. */
@@ -97,36 +96,68 @@ const SEND_WAIT_MS = 120_000;
 
 /** The 409 codes of §9.8 send-reminder in plain words (mailing.py `send_reminder`). */
 const REMINDER_ERRORS: Record<string, string> = {
-  mailing_disabled: "Sending is switched off in Settings.",
-  paused: "Emails to this airport are paused. Resume them first.",
+  mailing_disabled: "Mailing is switched off in Settings.",
+  paused: "Mailing of this airport is paused. Resume it first.",
   no_open_cycle: "There is no request waiting for an answer, so there is nothing to remind about.",
   already_queued: "An email for this request is already waiting to go out.",
-  no_to_recipient: "No working To address: the last one bounced or was removed. Fix it under Contacts first.",
+  no_to_recipient: "No working To address: the last one bounced or was removed. Fix it under Recipients first.",
   daily_limit: "Today's sending limit would be passed. Try again tomorrow.",
   company_details_missing: "SimplyFly's company details are missing in Settings, so the email can't be built.",
 };
 const CANCEL_ERRORS: Record<string, string> = {
-  wrong_state: "This request is no longer waiting for an answer.",
-  email_sending: "An email of this request is being sent right now. Try again in a minute.",
-  stale: "Someone else changed this request; the page was reloaded. Try again.",
+  wrong_state: "The cycle is no longer awaiting an answer.",
+  email_sending: "An email of this cycle is being sent right now. Try again in a minute.",
+  stale: "Someone else changed this cycle; the page was reloaded. Try again.",
 };
 
-/** The page's tabs, kept in the URL (`?tab=`), so links can open one and Back returns to it. */
-type Tab = "answers" | "emails" | "contacts" | "details";
-const TABS: { value: Tab; label: string }[] = [
-  { value: "answers", label: "Answers" },
-  { value: "emails", label: "Emails" },
-  { value: "contacts", label: "Contacts" },
-  { value: "details", label: "Details" },
+/** The page's parts in order, each an entry of the side menu (SectionNav), which follows the scroll position. */
+type SectionKey = "overview" | "information" | "vendors" | "recipients" | "cycles";
+const SECTIONS: { key: SectionKey; label: string; icon: string }[] = [
+  // A clipboard with a list (lucide's ClipboardList as one path).
+  {
+    key: "overview",
+    label: "Overview",
+    icon: "M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01",
+  },
+  // A page of text (lucide's FileText as one path).
+  { key: "information", label: "Airport information", icon: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8" },
+  // A briefcase (lucide's Briefcase as one path). B107.
+  {
+    key: "vendors",
+    label: "Third-party vendors",
+    icon: "M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16M4 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z",
+  },
+  { key: "recipients", label: "Recipients", icon: "M3 6h18v12H3zM3 7l9 6 9-6" },
+  { key: "cycles", label: "Cycles and emails", icon: "M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" },
 ];
+const sectionId = (key: SectionKey) => `airport-${key}`;
+/** B89: the menu's last entry opens the hosted form for entering the airport's answers (not a part of the page). */
+const ENTER_ANSWERS = {
+  value: "enter",
+  label: "Manual Entry",
+  // A pen on a line (lucide's PenLine as one path).
+  icon: "M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z",
+};
+/** Whether the side menu is folded, remembered in this browser (best effort: storage can be missing or blocked). */
+const NAV_FOLDED_KEY = "onboarding.airportNavFolded";
+const readNavFolded = (): boolean => {
+  try {
+    return localStorage.getItem(NAV_FOLDED_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+/** A part counts as "in view" once its top is this close to the top of the window, in px. */
+const SECTION_IN_VIEW = 96;
 
 /**
  * PRD API §7.3, §8.1, §9.1, §9.5, §11.8 (read-only) plus §9.3 pause, §9.4 resume and §9.8 send reminder, and the
  * airport editing of B46: §7.5 the airport, §8.2–§8.7 its recipients, §9.2 its mailing. B50: §7.6 delete and
  * §7.7 restore (`records.delete`), §9.6 start a cycle and §9.7 cancel one (`airport_mailing.edit`), and each cycle's
- * emails (GET /cycles/{id}). A deleted airport shows a banner and no write button except Restore. B123 (amends B68): the
- * airport's status with its next step at the top, then four tabs: Answers (the current confirmed ones, bank values
- * masked), Emails, Contacts (who we email, and SimplyFly's vendors) and Details.
+ * emails (GET /cycles/{id}). A deleted airport shows a banner and no write button except Restore. B68: one page with a
+ * side menu (Overview, Airport information, Recipients, Cycles and emails). B80 (amends B68): the current confirmed
+ * answers (§11.7) one tab per section of the email, bank values masked (AirportInfoCard); reviewing them is on the
+ * answer set page (linked in the details, with a set waiting for review); the airport's history is on the History page.
  */
 const AirportDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -137,9 +168,10 @@ const AirportDetail = () => {
   const [createdNote, setCreatedNote] = useState(
     () => (location.state as AirportCreatedState | null)?.created === true
   );
-  const [searchParams, setSearchParams] = useSearchParams();
-  const tab = TABS.find((item) => item.value === searchParams.get("tab"))?.value ?? "answers";
-  const chooseTab = (next: Tab) => setSearchParams({ tab: next }, { replace: true });
+  const [currentSection, setCurrentSection] = useState<SectionKey>("overview");
+  const [navFolded, setNavFolded] = useState(readNavFolded);
+  // After a menu click the page scrolls smoothly; the clicked part stays chosen until that scroll has settled.
+  const scrollLockUntil = useRef(0);
   const queryClient = useQueryClient();
   const airportId = id ?? "";
   // The airport and its parts, each its own cached query (queries/airports.ts). The answers and the vendors have their
@@ -223,10 +255,10 @@ const AirportDetail = () => {
           reason: trimmed,
           lockVersion: airport.mailing.lockVersion,
         });
-        toast.success("Emails paused.");
+        toast.success("Mailing paused.");
       } else if (action === "resume") {
         await pyservices.post(`${base}/mailing/resume`, { lockVersion: airport.mailing.lockVersion, reason: trimmed });
-        toast.success("Emails resumed.");
+        toast.success("Mailing resumed.");
       } else {
         await pyservices.post(`${base}/send-reminder`, { reason: trimmed });
         setSendWait({ airportId: airport.id, lastSentAt: airport.mailing.lastSentAt });
@@ -251,8 +283,8 @@ const AirportDetail = () => {
     const icaoCodes = (created.warnings ?? [])
       .filter((warning) => warning.code === "email_used_by_other_airport")
       .flatMap((warning) => warning.icaoCodes);
-    setNotice(icaoCodes.length ? `Contact added. The address is also a contact of ${icaoCodes.join(", ")}.` : null);
-    toast.success("Contact added.");
+    setNotice(icaoCodes.length ? `Recipient added. The address is also a recipient of ${icaoCodes.join(", ")}.` : null);
+    toast.success("Recipient added.");
   };
 
   /** §8.4–§8.7 with the recipient's own lockVersion; the airport and its recipients are reloaded afterwards (§8.8). */
@@ -264,7 +296,7 @@ const AirportDetail = () => {
       if (kind === "role") {
         const body: MailRoleChangeBody = { mailRole, lockVersion: recipient.lockVersion, reason: reason || null };
         await pyservices.post(`${base}/mail-role`, body);
-        toast.success("Saved.");
+        toast.success("Mail role changed.");
       } else if (kind === "contact") {
         const body: DoNotContactBody = {
           doNotContact: !recipient.doNotContact,
@@ -272,11 +304,11 @@ const AirportDetail = () => {
           lockVersion: recipient.lockVersion,
         };
         await pyservices.post(`${base}/do-not-contact`, body);
-        toast.success(recipient.doNotContact ? "This contact may be emailed again." : "Marked do not contact.");
+        toast.success(recipient.doNotContact ? "The recipient may be contacted again." : "Marked do not contact.");
       } else {
         const body: ReasonAndVersionBody = { reason, lockVersion: recipient.lockVersion };
         await pyservices.post(`${base}/${kind === "bounce" ? "clear-bounce" : "delete"}`, body);
-        toast.success(kind === "bounce" ? "Bounce cleared." : "Contact deleted.");
+        toast.success(kind === "bounce" ? "Bounce cleared." : "Recipient deleted.");
       }
     } finally {
       await refresh();
@@ -292,12 +324,12 @@ const AirportDetail = () => {
         const body: CycleStartBody = { reason };
         await pyservices.post<CycleStarted>(`${base}/cycles`, body);
         setSendWait({ airportId: airport.id, lastSentAt: airport.mailing.lastSentAt });
-        toast.success("The request goes out in a minute or two.");
+        toast.success("Cycle started; the request email is queued.");
       } else {
         const body: ReasonAndVersionBody = { reason, lockVersion: airport.lockVersion };
         await pyservices.post<Airport>(`${base}/${airportAction}`, body);
         toast.success(
-          airportAction === "delete" ? "Airport deleted." : "Airport restored. Its emails are paused until resumed."
+          airportAction === "delete" ? "Airport deleted." : "Airport restored. Its mailing is paused until resumed."
         );
       }
     } finally {
@@ -312,7 +344,7 @@ const AirportDetail = () => {
     const body: ReasonAndVersionBody = { reason, lockVersion: cycle.lockVersion };
     try {
       await pyservices.post<Cycle>(`/onboarding/cycles/${cycle.id}/cancel`, body);
-      toast.success("Request cancelled.");
+      toast.success("Cycle cancelled.");
     } finally {
       await refresh();
     }
@@ -332,7 +364,7 @@ const AirportDetail = () => {
   const recipientMenu = (row: Recipient): MenuProps["items"] => [
     ...(canEditMailing
       ? [
-          { key: "role", label: "Change To or CC", disabled: !meta },
+          { key: "role", label: "Change mail role", disabled: !meta },
           { key: "contact", label: row.doNotContact ? "Allow contact" : "Do not contact" },
           ...(row.bounce.bouncedAt ? [{ key: "bounce", label: "Clear bounce" }] : []),
         ]
@@ -343,6 +375,42 @@ const AirportDetail = () => {
   const waitingSet = answerSets[0]?.status === "needs_review" ? answerSets[0] : null; // the list is newest first
 
   const deletedBy = airport?.deletedBy ? (airport.deletedBy.name ?? airport.deletedBy.userId) : "the system";
+
+  // The side menu follows the scroll: the last part whose top has passed a line near the top of the window. Short
+  // parts at the end never reach that line, so over the final stretch of scrolling the line slides down to the window's
+  // bottom: each part still on screen becomes current in turn, and the last one at the very bottom.
+  const hasPage = airport !== null;
+  useEffect(() => {
+    if (!hasPage) return;
+    const update = () => {
+      if (Date.now() < scrollLockUntil.current) return;
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      // The final stretch: a window's height of scrolling, or all of it on a page that scrolls less than that.
+      const stretch = Math.min(maxScroll, window.innerHeight - SECTION_IN_VIEW);
+      const progress = stretch > 0 ? Math.min(1, Math.max(0, (window.scrollY - (maxScroll - stretch)) / stretch)) : 1;
+      const line = SECTION_IN_VIEW + (window.innerHeight - SECTION_IN_VIEW) * progress;
+      let next: SectionKey = SECTIONS[0].key;
+      for (const section of SECTIONS) {
+        const element = document.getElementById(sectionId(section.key));
+        if (element && element.getBoundingClientRect().top <= line) next = section.key;
+      }
+      setCurrentSection(next);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [hasPage]);
+
+  // A link can name the part to open, e.g. `#recipients` (the To do page); it is there once the airport has loaded.
+  useEffect(() => {
+    const key = location.hash.slice(1);
+    if (hasPage && SECTIONS.some((section) => section.key === key))
+      document.getElementById(sectionId(key as SectionKey))?.scrollIntoView({ block: "start" });
+  }, [hasPage, location.hash]);
 
   /**
    * §9.2 PATCH /airports/{id}/mailing with only `autoMailingEnabled` and the optional reason, after the switch's
@@ -357,7 +425,7 @@ const AirportDetail = () => {
         autoMailingEnabled: enabled,
         ...(reason ? { reason } : {}),
       });
-      toast.success(enabled ? "Automatic emails switched on." : "Automatic emails switched off.");
+      toast.success(enabled ? "Automatic mailing switched on." : "Automatic mailing switched off.");
     } catch (err) {
       toast.error(isStale(err) ? STALE_FORM_MESSAGE : errorText(err));
     } finally {
@@ -402,6 +470,31 @@ const AirportDetail = () => {
   };
 
   const canEnterAnswers = live && can("answers.review");
+  const navItems = [
+    ...SECTIONS.map((item) => ({
+      value: item.key,
+      label: item.label,
+      icon: item.icon,
+      count: item.key === "recipients" ? recipients.length : undefined,
+    })),
+    ...(canEnterAnswers ? [ENTER_ANSWERS] : []),
+  ];
+
+  const foldNav = (folded: boolean) => {
+    setNavFolded(folded);
+    try {
+      localStorage.setItem(NAV_FOLDED_KEY, folded ? "1" : "0");
+    } catch {
+      // not remembered; the menu still folds
+    }
+  };
+
+  const goToSection = (key: SectionKey) => {
+    setCurrentSection(key);
+    scrollLockUntil.current = Date.now() + 800;
+    document.getElementById(sectionId(key))?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   /** B89: leaving the form loses what was typed in it, so it asks first. */
   const leaveForm = (then: () => void) => {
     let left = false;
@@ -421,9 +514,15 @@ const AirportDetail = () => {
     });
   };
 
-  const enterAnswers = () => {
-    setEntering(true);
-    window.scrollTo({ top: 0 });
+  const selectNav = (value: string) => {
+    if (value === ENTER_ANSWERS.value) {
+      setEntering(true);
+      window.scrollTo({ top: 0 });
+    } else if (entering) {
+      leaveForm(() => goToSection(value as SectionKey));
+    } else {
+      goToSection(value as SectionKey);
+    }
   };
 
   const answersSaved = (answerSetId: string) => {
@@ -469,7 +568,12 @@ const AirportDetail = () => {
               />
             </Tooltip>
             {canEnterAnswers && !entering && (
-              <Button onClick={enterAnswers}>Enter answers by hand</Button>
+              <Button onClick={() => selectNav(ENTER_ANSWERS.value)}>Manual Entry</Button>
+            )}
+            {canDelete && live && (
+              <Button danger onClick={() => setAirportAction("delete")}>
+                Delete
+              </Button>
             )}
             {canDelete && !live && (
               <Button type="primary" onClick={() => setAirportAction("restore")}>
@@ -496,7 +600,7 @@ const AirportDetail = () => {
         <Alert
           type="info"
           showIcon
-          message="Airport added. Now add its contacts, then send the first request."
+          message="Airport added. Add the recipients and set the mailing on this page."
           className="!mb-4"
           closable
           onClose={() => setCreatedNote(false)}
@@ -513,36 +617,63 @@ const AirportDetail = () => {
       <Surface>
         <Spin spinning={!airport && !error}>
           {airport && mailing && (
-            <div className={`grid min-w-0 gap-4 [&>*]:min-w-0 ${CARD_TOP_EDGE}`}>
-              {entering && (
-                <ManualEntryPanel
-                  airport={airport}
-                  onClose={(formOpen) => (formOpen ? leaveForm(() => window.scrollTo({ top: 0 })) : setEntering(false))}
-                  onSaved={answersSaved}
-                />
-              )}
-              {!entering && (
-                <>
-                  {live && (
-                    <AirportStatusBar
+            <div className={`space-y-4 ${CARD_TOP_EDGE}`}>
+              <div
+                className="grid gap-4 transition-[grid-template-columns] duration-300 ease-out lg:grid-cols-[var(--nav-w)_minmax(0,1fr)]"
+                style={{ "--nav-w": navFolded ? "3.25rem" : "11rem" } as CSSProperties}
+              >
+                <div className="hidden lg:block">
+                  <div className="sticky top-4">
+                    <SectionNav
+                      items={navItems}
+                      active={entering ? ENTER_ANSWERS.value : currentSection}
+                      onSelect={selectNav}
+                      collapsed={navFolded}
+                      onCollapsedChange={foldNav}
+                    />
+                  </div>
+                </div>
+                {/* B89: while the answers form is open, it takes the column and the page's parts are hidden */}
+                <div className={`min-w-0 space-y-4 ${entering ? "[&>section]:hidden" : ""}`}>
+                  {entering && (
+                    <ManualEntryPanel
                       airport={airport}
-                      waitingSetId={waitingSet?.id ?? null}
-                      sending={sending}
-                      onSendRequest={canStartCycle ? () => setAirportAction("start") : undefined}
-                      onSendReminder={can("reminders.send") ? () => openAction("reminder") : undefined}
-                      onResume={canEditMailing ? () => openAction("resume") : undefined}
-                      onEditAirport={canEditAirport && meta ? () => setEditing("airport") : undefined}
-                      onContacts={() => {
-                        chooseTab("contacts");
-                        if (recipients.length === 0 && canEditAirport && meta) openRecipient({ kind: "add" });
-                      }}
+                      onClose={(formOpen) =>
+                        formOpen ? leaveForm(() => window.scrollTo({ top: 0 })) : setEntering(false)
+                      }
+                      onSaved={answersSaved}
                     />
                   )}
-                  <div>
-                    <PillNav<Tab> ariaLabel="Parts of this airport" options={TABS} value={tab} onChange={chooseTab} />
-                  </div>
+                  <section id={sectionId("overview")} className="scroll-mt-4 space-y-4">
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                      <AirportDetailsCard
+                        airport={airport}
+                        operatorType={optionLabel(meta?.operatorTypes, airport.operatorType)}
+                        currentAnswers={currentAnswers}
+                        waitingSetId={waitingSet?.id ?? null}
+                        onEdit={canEditAirport ? () => setEditing("airport") : undefined}
+                        editDisabled={!meta}
+                      />
 
-                  {tab === "answers" && (
+                      <MailingCard
+                        airportId={airport.id}
+                        mailing={mailing}
+                        sending={sending}
+                        requestOpen={Boolean(airport.openCycle)}
+                        canEdit={canEditMailing}
+                        canSendReminder={live && can("reminders.send")}
+                        autoMailingSaving={autoMailing}
+                        onAutoMailingChange={setConfirmAutoMailing}
+                        onIntervalSave={(intervalDaysOverride, reason, lockVersion) =>
+                          saveMailing({ intervalDaysOverride }, reason, lockVersion, "Revalidation interval saved.")
+                        }
+                        onNextEmailSave={(change, reason, lockVersion) => saveMailing(change, reason, lockVersion, "Saved.")}
+                        onAction={openAction}
+                      />
+                    </div>
+                  </section>
+
+                  <section id={sectionId("information")} className="scroll-mt-4 space-y-4">
                     <AirportInfoCard
                       answerSet={currentAnswers}
                       meta={meta}
@@ -550,154 +681,26 @@ const AirportDetail = () => {
                       canReveal={can("bank.reveal")}
                       emptyText={airport.currentAnswerSet ? "Loading…" : "No confirmed answers yet, so no information."}
                     />
-                  )}
-                  {tab === "emails" && (
-                    <MailingCard
+                  </section>
+
+                  <section id={sectionId("vendors")} className="scroll-mt-4 space-y-4">
+                    <VendorsCard
                       airportId={airport.id}
-                      mailing={mailing}
-                      sending={sending}
-                      requestOpen={Boolean(airport.openCycle)}
-                      canEdit={canEditMailing}
-                      autoMailingSaving={autoMailing}
-                      onAutoMailingChange={setConfirmAutoMailing}
-                      onIntervalSave={(intervalDaysOverride, reason, lockVersion) =>
-                        saveMailing({ intervalDaysOverride }, reason, lockVersion, "Saved.")
-                      }
-                      onNextEmailSave={(change, reason, lockVersion) => saveMailing(change, reason, lockVersion, "Saved.")}
-                      onAction={openAction}
+                      vendors={vendors}
+                      error={vendorsError}
+                      canEdit={canEditAirport}
+                      canReveal={can("bank.reveal")}
+                      onSaved={refresh}
                     />
-                  )}
-                  {tab === "emails" && (
-                    <Card title="Requests">
-                      <Table<Cycle>
-                        size="small"
-                        rowKey="id"
-                        pagination={false}
-                        dataSource={cycles}
-                        // Fixed layout keeps the first columns at their widths whatever they hold (the emails below a
-                        // cycle are laid out to match); narrower windows scroll it sideways.
-                        tableLayout="fixed"
-                        scroll={{ x: 1040 }}
-                        locale={{ emptyText: "The airport has not been asked yet." }}
-                        // A cycle with emails opens by a click anywhere on its row (or Enter / Space); its emails slide
-                        // open below it. Every such row stays expanded for the table: the slide is the fold.
-                        rowClassName={(row) =>
-                          row.emailCount === 0
-                            ? ""
-                            : `cursor-pointer ${openCycles.has(row.id) ? "[&>td]:!border-b-transparent [&>td]:!bg-slate-50" : ""}`
-                        }
-                        onRow={(row) =>
-                          row.emailCount === 0
-                            ? {}
-                            : {
-                                tabIndex: 0,
-                                "aria-expanded": openCycles.has(row.id),
-                                onClick: () => toggleCycle(row.id),
-                                onKeyDown: (event) => {
-                                  if (event.target !== event.currentTarget) return;
-                                  if (event.key !== "Enter" && event.key !== " ") return;
-                                  event.preventDefault();
-                                  toggleCycle(row.id);
-                                },
-                              }
-                        }
-                        expandable={{
-                          showExpandColumn: false,
-                          expandedRowKeys: cycles.filter((row) => row.emailCount > 0).map((row) => row.id),
-                          expandedRowClassName: (row) =>
-                            `[&>td]:!border-0 [&>td]:!p-0 ${openCycles.has(row.id) ? "[&>td]:!bg-slate-50" : ""}`,
-                          expandedRowRender: (row) => (
-                            <div
-                              className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${
-                                openCycles.has(row.id) ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-                              }`}
-                            >
-                              <div className="min-h-0 overflow-hidden">
-                                {loadedCycles.has(row.id) && (
-                                  <CycleEmails
-                                    key={row.id}
-                                    airportId={airportId}
-                                    cycleId={row.id}
-                                    emailKinds={meta?.emailKinds}
-                                    emailStatuses={meta?.emailStatuses}
-                                  />
-                                )}
-                              </div>
-                            </div>
-                          ),
-                        }}
-                        columns={[
-                          // Fixed widths, shared with the emails below a cycle, so their columns line up with these.
-                          {
-                            title: "Request",
-                            dataIndex: "cycleNumber",
-                            width: CYCLE_COLUMN_WIDTHS.cycle,
-                            render: (value: number) => `#${value}`,
-                          },
-                          {
-                            title: "Kind",
-                            dataIndex: "purpose",
-                            width: CYCLE_COLUMN_WIDTHS.purpose,
-                            render: (value: string) => labelOf(CYCLE_PURPOSES, value).label,
-                          },
-                          {
-                            title: "Status",
-                            dataIndex: "status",
-                            width: CYCLE_COLUMN_WIDTHS.status,
-                            render: (value: string) => <StatusTag list={CYCLE_STATUSES} value={value} />,
-                          },
-                          {
-                            title: "Started",
-                            dataIndex: "startedAt",
-                            width: CYCLE_COLUMN_WIDTHS.started,
-                            render: (value: string) => formatDateTime(value),
-                          },
-                          {
-                            title: "Closed",
-                            dataIndex: "closedAt",
-                            width: CYCLE_COLUMN_WIDTHS.started,
-                            render: (value: string | null) => formatDateTime(value),
-                          },
-                          {
-                            title: "Reminders sent",
-                            key: "reminders",
-                            render: (_, row) =>
-                              row.remindersSent
-                                ? `${row.remindersSent} (last ${formatDateTime(row.lastReminderAt)})`
-                                : "None",
-                          },
-                          { title: "Emails", dataIndex: "emailCount", width: 80 },
-                          {
-                            title: "",
-                            key: "actions",
-                            width: 140,
-                            align: "right",
-                            render: (_, row) =>
-                              canEditMailing &&
-                              row.status === "awaiting_answer" && (
-                                <Button
-                                  size="small"
-                                  danger
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    setCancelCycleId(row.id);
-                                  }}
-                                >
-                                  Cancel request
-                                </Button>
-                              ),
-                          },
-                        ]}
-                      />
-                    </Card>
-                  )}
-                  {tab === "contacts" && (
+                  </section>
+
+                  <section id={sectionId("recipients")} className="scroll-mt-4 space-y-4">
                     <Card
-                      title={`Who we email · ${recipients.length}`}
+                      title={`Recipients · ${recipients.length}`}
                       extra={
                         canEditAirport && (
                           <Button size="small" disabled={!meta} onClick={() => openRecipient({ kind: "add" })}>
-                            Add contact
+                            Add recipient
                           </Button>
                         )
                       }
@@ -708,10 +711,10 @@ const AirportDetail = () => {
                         pagination={false}
                         dataSource={recipients}
                         scroll={{ x: true }}
-                        locale={{ emptyText: "No contacts yet. Add one so the airport can be emailed." }}
+                        locale={{ emptyText: "No recipients yet. Add one so the airport can be emailed." }}
                         columns={[
                           {
-                            title: "Contact",
+                            title: "Recipient",
                             key: "recipient",
                             render: (_, row) => (
                               <div>
@@ -729,7 +732,7 @@ const AirportDetail = () => {
                                 : optionLabel(meta?.designations, row.designation),
                           },
                           {
-                            title: "Emailed as",
+                            title: "Mail role",
                             dataIndex: "mailRole",
                             render: (value: string) => optionLabel(meta?.mailRoles, value),
                           },
@@ -791,40 +794,143 @@ const AirportDetail = () => {
                         ]}
                       />
                     </Card>
-                  )}
-                  {tab === "contacts" && (
-                    <VendorsCard
-                      airportId={airport.id}
-                      vendors={vendors}
-                      error={vendorsError}
-                      canEdit={canEditAirport}
-                      canReveal={can("bank.reveal")}
-                      onSaved={refresh}
-                    />
-                  )}
-                  {tab === "details" && (
-                    <>
-                      <AirportDetailsCard
-                        airport={airport}
-                        operatorType={optionLabel(meta?.operatorTypes, airport.operatorType)}
-                        currentAnswers={currentAnswers}
-                        onEdit={canEditAirport ? () => setEditing("airport") : undefined}
-                        editDisabled={!meta}
+                  </section>
+
+                  <section id={sectionId("cycles")} className="scroll-mt-4 space-y-4">
+                    <Card
+                      title="Request cycles"
+                      extra={
+                        canStartCycle && (
+                          <Button size="small" onClick={() => setAirportAction("start")}>
+                            Start a cycle now
+                          </Button>
+                        )
+                      }
+                    >
+                      <Table<Cycle>
+                        size="small"
+                        rowKey="id"
+                        pagination={false}
+                        dataSource={cycles}
+                        // Fixed layout keeps the first columns at their widths whatever they hold (the emails below a
+                        // cycle are laid out to match); narrower windows scroll it sideways.
+                        tableLayout="fixed"
+                        scroll={{ x: 1040 }}
+                        locale={{ emptyText: "No cycle yet: the airport has not been asked." }}
+                        // A cycle with emails opens by a click anywhere on its row (or Enter / Space); its emails slide
+                        // open below it. Every such row stays expanded for the table: the slide is the fold.
+                        rowClassName={(row) =>
+                          row.emailCount === 0
+                            ? ""
+                            : `cursor-pointer ${openCycles.has(row.id) ? "[&>td]:!border-b-transparent [&>td]:!bg-slate-50" : ""}`
+                        }
+                        onRow={(row) =>
+                          row.emailCount === 0
+                            ? {}
+                            : {
+                                tabIndex: 0,
+                                "aria-expanded": openCycles.has(row.id),
+                                onClick: () => toggleCycle(row.id),
+                                onKeyDown: (event) => {
+                                  if (event.target !== event.currentTarget) return;
+                                  if (event.key !== "Enter" && event.key !== " ") return;
+                                  event.preventDefault();
+                                  toggleCycle(row.id);
+                                },
+                              }
+                        }
+                        expandable={{
+                          showExpandColumn: false,
+                          expandedRowKeys: cycles.filter((row) => row.emailCount > 0).map((row) => row.id),
+                          expandedRowClassName: (row) =>
+                            `[&>td]:!border-0 [&>td]:!p-0 ${openCycles.has(row.id) ? "[&>td]:!bg-slate-50" : ""}`,
+                          expandedRowRender: (row) => (
+                            <div
+                              className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${
+                                openCycles.has(row.id) ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                              }`}
+                            >
+                              <div className="min-h-0 overflow-hidden">
+                                {loadedCycles.has(row.id) && (
+                                  <CycleEmails
+                                    key={row.id}
+                                    airportId={airportId}
+                                    cycleId={row.id}
+                                    emailKinds={meta?.emailKinds}
+                                    emailStatuses={meta?.emailStatuses}
+                                  />
+                                )}
+                              </div>
+                            </div>
+                          ),
+                        }}
+                        columns={[
+                          // Fixed widths, shared with the emails below a cycle, so their columns line up with these.
+                          {
+                            title: "Cycle",
+                            dataIndex: "cycleNumber",
+                            width: CYCLE_COLUMN_WIDTHS.cycle,
+                            render: (value: number) => `#${value}`,
+                          },
+                          {
+                            title: "Purpose",
+                            dataIndex: "purpose",
+                            width: CYCLE_COLUMN_WIDTHS.purpose,
+                            render: (value: string) => labelOf(CYCLE_PURPOSES, value).label,
+                          },
+                          {
+                            title: "Status",
+                            dataIndex: "status",
+                            width: CYCLE_COLUMN_WIDTHS.status,
+                            render: (value: string) => <StatusTag list={CYCLE_STATUSES} value={value} />,
+                          },
+                          {
+                            title: "Started",
+                            dataIndex: "startedAt",
+                            width: CYCLE_COLUMN_WIDTHS.started,
+                            render: (value: string) => formatDateTime(value),
+                          },
+                          {
+                            title: "Closed",
+                            dataIndex: "closedAt",
+                            width: CYCLE_COLUMN_WIDTHS.started,
+                            render: (value: string | null) => formatDateTime(value),
+                          },
+                          {
+                            title: "Reminders sent",
+                            key: "reminders",
+                            render: (_, row) =>
+                              row.remindersSent
+                                ? `${row.remindersSent} (last ${formatDateTime(row.lastReminderAt)})`
+                                : "None",
+                          },
+                          { title: "Emails", dataIndex: "emailCount", width: 80 },
+                          {
+                            title: "",
+                            key: "actions",
+                            width: 130,
+                            align: "right",
+                            render: (_, row) =>
+                              canEditMailing &&
+                              row.status === "awaiting_answer" && (
+                                <Button
+                                  size="small"
+                                  danger
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    setCancelCycleId(row.id);
+                                  }}
+                                >
+                                  Cancel cycle
+                                </Button>
+                              ),
+                          },
+                        ]}
                       />
-                      {canDelete && live && (
-                        <Card title="Delete this airport">
-                          <div className="flex flex-wrap items-center justify-between gap-3">
-                            <span className="text-sm text-slate-600">Stops its emails and hides it from the list. It can be restored later.</span>
-                            <Button danger onClick={() => setAirportAction("delete")}>
-                              Delete airport
-                            </Button>
-                          </div>
-                        </Card>
-                      )}
-                    </>
-                  )}
-                </>
-              )}
+                    </Card>
+                  </section>
+                </div>
+              </div>
             </div>
           )}
         </Spin>
@@ -884,7 +990,7 @@ const AirportDetail = () => {
       )}
       {confirmAutoMailing !== null && airport && (
         <ActionModal
-          title={confirmAutoMailing ? "Switch automatic emails on?" : "Switch automatic emails off?"}
+          title={confirmAutoMailing ? "Switch automatic mailing on?" : "Switch automatic mailing off?"}
           okText={confirmAutoMailing ? "Switch on" : "Switch off"}
           danger={!confirmAutoMailing}
           reason="optional"
@@ -893,7 +999,7 @@ const AirportDetail = () => {
         >
           <div className="text-sm text-slate-600">
             {confirmAutoMailing
-              ? `${airport.icaoCode} will get reminders while a request awaits an answer, and a new request every ${airport.mailing.effectiveIntervalDays} days, sent in the sending hours.`
+              ? `${airport.icaoCode} will get reminders while a request awaits an answer, and a new request every ${airport.mailing.effectiveIntervalDays} days, sent within the sending window.`
               : `Nothing more will be sent to ${airport.icaoCode} on its own: no reminders and no new requests. You can still send them by hand.`}
           </div>
         </ActionModal>
@@ -906,7 +1012,7 @@ const AirportDetail = () => {
           canSetMailRole={canMailing}
           onCreated={recipientAdded}
           onUpdated={() => {
-            toast.success("Contact saved.");
+            toast.success("Recipient saved.");
           }}
           onDone={refresh}
           onClose={() => setRecipientAction(null)}
@@ -914,7 +1020,7 @@ const AirportDetail = () => {
       )}
       {recipientAction?.kind === "role" && (
         <ActionModal
-          title={`Email ${recipientAction.recipient.email} as`}
+          title={`Mail role of ${recipientAction.recipient.email}`}
           reason="optional"
           okDisabled={mailRole === recipientAction.recipient.mailRole}
           onSubmit={submitRecipient}
@@ -958,12 +1064,12 @@ const AirportDetail = () => {
           <div className="text-sm">
             Deleting the airport at once:
             <ul className="ml-5 list-disc">
-              <li>rejects its answers waiting for review;</li>
-              <li>cancels its open request;</li>
+              <li>rejects its answer sets waiting for review;</li>
+              <li>cancels its open cycle;</li>
               <li>discards its bank notices awaiting approval;</li>
               <li>withdraws its queued emails.</li>
             </ul>
-            Its contacts and history stay; it can be restored later.
+            Its recipients and history stay; it can be restored later.
           </div>
         </ActionModal>
       )}
@@ -976,31 +1082,31 @@ const AirportDetail = () => {
           onSubmit={submitAirportAction}
           onClose={() => setAirportAction(null)}
         >
-          <p className="text-sm">The airport comes back with its emails paused; resume them when it is ready.</p>
+          <p className="text-sm">The airport comes back with its mailing paused; resume it when it is ready.</p>
         </ActionModal>
       )}
       {airportAction === "start" && (
         <ActionModal
-          title="Send the request now"
-          okText="Send request"
+          title="Start a cycle now"
+          okText="Start cycle"
           errorMessages={START_ERRORS}
           onSubmit={submitAirportAction}
           onClose={() => setAirportAction(null)}
         >
-          <p className="text-sm">The email goes out in a minute or two, also outside the sending hours.</p>
+          <p className="text-sm">Queues the request email at once, outside the sending window.</p>
         </ActionModal>
       )}
       {cancelCycleId && (
         <ActionModal
-          title="Cancel the request"
-          okText="Cancel request"
+          title="Cancel the cycle"
+          okText="Cancel cycle"
           danger
           reasonMax={SHORT_REASON_MAX}
           errorMessages={CANCEL_ERRORS}
           onSubmit={cancelCycle}
           onClose={() => setCancelCycleId(null)}
         >
-          <p className="text-sm">Its emails that have not gone out are withdrawn. The next request is planned one interval from today.</p>
+          <p className="text-sm">The cycle's queued emails are withdrawn; the next request is planned one interval from today.</p>
         </ActionModal>
       )}
       {recipientAction?.kind === "delete" && (

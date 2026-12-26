@@ -493,11 +493,11 @@ const ManualEntryPanel = ({
     <Card
       title={
         <span className="inline-flex items-center gap-1.5">
-          Enter answers by hand
+          Manual Entry
           <Tooltip
             title={`Type in the answers ${airport.icaoCode} sent by email or gave another way. Saving makes them the airport's current answers, recorded as you.`}
           >
-            <Info size={14} className="text-slate-400" aria-label="About entering answers by hand" />
+            <Info size={14} className="text-slate-400" aria-label="About manual entry" />
           </Tooltip>
         </span>
       }

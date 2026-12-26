@@ -151,7 +151,7 @@ export const useTodo = (enabled: boolean) => {
         title: named(airport),
         detail: reason,
         at: null,
-        to: `/onboarding/airports/${airport.id}?tab=${airport.recipients.to === 0 ? "contacts" : "emails"}`,
+        to: `/onboarding/airports/${airport.id}#${airport.recipients.to === 0 ? "recipients" : "overview"}`,
       })),
     },
   ];

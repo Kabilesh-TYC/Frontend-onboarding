@@ -1,5 +1,4 @@
 import { Fragment, useState } from "react";
-import { Link } from "react-router-dom";
 import { Alert, Card } from "antd";
 import toast from "react-hot-toast";
 import { Copy, Mail, Phone, type LucideIcon } from "lucide-react";
@@ -343,14 +342,7 @@ const AirportInfoCard = ({ answerSet, meta, error, emptyText, canReveal }: Airpo
 
   return (
     <Card
-      title="Current answers"
-      extra={
-        answerSet && (
-          <Link to={`/onboarding/answer-sets/${answerSet.id}`}>
-            {answerSet.versionNumber !== null ? `Open version ${answerSet.versionNumber}` : "Open"}
-          </Link>
-        )
-      }
+      title="Airport information"
       // The email's sections as tabs in the card's header (only once there are answers to show).
       tabList={
         ready
