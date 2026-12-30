@@ -115,14 +115,18 @@ const ZohoSubmissionModal = ({ id, onClose, onMatched }: { id: string; onClose: 
                 {
                   key: "files",
                   label: "Files",
-                  children: item.files.length
-                    ? item.files.map((file) => (
+                  children: item.files.length ? (
+                    <div>
+                      {item.files.map((file) => (
                         <div key={file.fileId}>
                           {fileLabel(file.questionKey)}
                           {file.bankPosition ? `, account ${file.bankPosition}` : ""}
                         </div>
-                      ))
-                    : "None",
+                      ))}
+                    </div>
+                  ) : (
+                    "None"
+                  ),
                 },
                 ...(item.unknownFields.length
                   ? [{ key: "unknown", label: "Fields we do not know", children: item.unknownFields.join(", ") }]
