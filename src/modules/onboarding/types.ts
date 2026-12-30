@@ -444,6 +444,21 @@ export interface ChangeSetDetail extends ChangeSetItem {
   fieldChanges: FieldChange[];
 }
 
+// §15.1a: what the signed-in person did
+export interface MyWorkItem {
+  id: Id;
+  occurredAt: DateTime;
+  what: string; // a code, in words by MY_WORK_TEXT
+  number: number | null; // the version confirmed, the request started
+  reason: string | null;
+  airport: AirportRef | null;
+  target: { type: string; id: Id } | null;
+}
+
+export interface MyWork {
+  groups: { key: "review" | "emails" | "replies" | "airports"; total: number; items: MyWorkItem[] }[];
+}
+
 // §5.2 (GET /api/v1/me) and §5.3 (GET /onboarding/my-permissions)
 export interface Me {
   userId: string;

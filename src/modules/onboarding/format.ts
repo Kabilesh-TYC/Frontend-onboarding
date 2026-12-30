@@ -18,6 +18,17 @@ export const formatDate = (value: string | number | null | undefined): string =>
 export const formatDateTime = (value: string | null | undefined): string =>
   value ? dateTimeFormat.format(new Date(value)) : "—";
 
+const shortDateTimeFormat = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+/** "29 Dec, 10:03 pm" (IST): a recent time in a narrow column, without the year. */
+export const formatShortDateTime = (value: string): string => shortDateTimeFormat.format(new Date(value));
+
 /** "3 h ago", "2 days ago". */
 export const timeAgo = (value: string): string => {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));

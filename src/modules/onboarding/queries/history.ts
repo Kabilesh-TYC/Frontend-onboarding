@@ -1,11 +1,12 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
-import type { ChangeSetDetail, ChangeSetItem, Page } from "../types";
+import type { ChangeSetDetail, ChangeSetItem, MyWork, Page } from "../types";
 import { getData, type ListParams } from "./fetch";
 
 /** The change history (PRD API §15.1). */
 export const historyKeys = {
   all: ["history"] as const,
   list: (params: ListParams) => [...historyKeys.all, "list", params] as const,
+  mine: (occurredFrom: string) => [...historyKeys.all, "mine", occurredFrom] as const,
   changeSet: (id: string, airportId: string | null) => [...historyKeys.all, "change-set", id, airportId] as const,
 };
 
@@ -14,6 +15,14 @@ export const historyListQuery = (params: ListParams) =>
     queryKey: historyKeys.list(params),
     placeholderData: keepPreviousData, // a list keeps the shown page while the next one loads
     queryFn: () => getData<Page<ChangeSetItem>>("/onboarding/history", params),
+  });
+
+/** What the signed-in person did since that day (§15.1a). */
+export const myWorkQuery = (occurredFrom: string) =>
+  queryOptions({
+    queryKey: historyKeys.mine(occurredFrom),
+    placeholderData: keepPreviousData, // the cards stay while another period loads
+    queryFn: () => getData<MyWork>("/onboarding/history/mine", { occurredFrom }),
   });
 
 /**

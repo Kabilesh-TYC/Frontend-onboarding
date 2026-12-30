@@ -1,4 +1,5 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import type { WorkGroup, WorkItem } from "./components/WorkCards";
 import { loadErrorText } from "./format";
 import { EMAIL_KINDS, labelOf, PAUSE_CODES } from "./labels";
 import { airportListQuery } from "./queries/airports";
@@ -8,28 +9,15 @@ import { emailListQuery } from "./queries/emails";
 import { canBeMatched, replyListQuery } from "./queries/replies";
 import type { AirportListItem, EmailListItem } from "./types";
 
-/** One piece of work waiting for a person: what it is about, and the page where it is done. */
-export interface TodoItem {
-  key: string;
-  title: string;
-  detail: string;
-  at: string | null;
-  to: string;
-  /** Its own button text, when the group's action does not apply to it. */
-  action?: string;
-}
+/** One piece of work waiting for a person; `action` only when the group's does not apply to it. */
+type TodoItem = Omit<WorkItem, "action"> & Partial<Pick<WorkItem, "action">>;
 
-export interface TodoGroup {
+export interface TodoGroup extends Pick<WorkGroup, "title" | "total" | "allTo"> {
   key: "review" | "replies" | "approvals" | "unsent" | "airports";
-  title: string;
   /** What to do, on each row's button; "Open" for someone without `permission`. */
   action: string;
   permission: string;
-  /** All of them; `items` can hold fewer. */
-  total: number;
   items: TodoItem[];
-  /** The page with the full list, for when `items` holds fewer than `total`. */
-  allTo?: string;
 }
 
 /** How often the list is read again while the app is open (it also feeds the count on the menu). */

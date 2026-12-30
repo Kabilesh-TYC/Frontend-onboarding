@@ -8,6 +8,7 @@ import { useCan } from "../access";
 import { formatDateTime, loadErrorText } from "../format";
 import { valueLabel } from "../meta";
 import { aiCallsQuery, aiUsageQuery } from "../queries/ai";
+import { relatedPath } from "../relatedPath";
 import type { AiCallItem, AiUsage as AiUsageSummary } from "../types";
 
 const PAGE_SIZE = 50;
@@ -41,24 +42,6 @@ const formatInr = (value: number): string => `₹${value.toLocaleString("en-IN",
 
 const formatDuration = (ms: number | null): string =>
   ms === null ? "—" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
-
-/** The page of a `related` record, for the types that have one (an import page needs `import.upload`). */
-const relatedPath = (related: { type: string; id: string }, canImport: boolean): string | null => {
-  switch (related.type) {
-    case "airport":
-      return `/onboarding/airports/${related.id}`;
-    case "email":
-      return `/onboarding/emails/${related.id}`;
-    case "inbound_email":
-      return `/onboarding/replies/${related.id}`;
-    case "answer_set":
-      return `/onboarding/answer-sets/${related.id}`;
-    case "import":
-      return canImport ? `/onboarding/import/${related.id}` : null;
-    default:
-      return null;
-  }
-};
 
 const RELATED_LABELS: Record<string, string> = {
   inbound_email: "Open reply",

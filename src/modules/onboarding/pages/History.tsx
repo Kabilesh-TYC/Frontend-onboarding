@@ -1,4 +1,5 @@
 import { useContext, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, DatePicker, Select } from "antd";
 import type { Dayjs } from "dayjs";
@@ -6,7 +7,8 @@ import { AccessContext, useCan } from "../access";
 import { useAirportSearch } from "../airportSearch";
 import ChangeSetTable from "../components/ChangeSetTable";
 import ExportButton from "../components/ExportButton";
-import PillNav from "../components/PillNav";
+import HistoryHeader, { type HistorySection } from "../components/HistoryHeader";
+import MyWork from "../components/MyWork";
 import { loadErrorText } from "../format";
 import { SOURCE_HEADLINES } from "../historyLabels";
 import { useMeta } from "../meta";
@@ -15,17 +17,10 @@ import type { Option } from "../types";
 
 const PAGE_SIZE = 50;
 
-type Module = "onboarding" | "core";
-
 const ACTOR_TYPES: Option[] = [
   { value: "admin", label: "An admin" },
   { value: "airport", label: "The airport" },
   { value: "system", label: "Automatic" },
-];
-
-const MODULES: { value: Module; label: string }[] = [
-  { value: "onboarding", label: "Onboarding data" },
-  { value: "core", label: "Settings and access" },
 ];
 
 /** A RangePicker end as "YYYY-MM-DD", or null when open or cleared. */
@@ -33,20 +28,24 @@ const day = (value: Dayjs | null | undefined): string | null => (value ? value.f
 
 /**
  * PRD API §15.1 GET /history (`history.view`, B47), newest first, with filters: source (empty = the API default, which
- * leaves out `access`), actor type, date range (days in the mailing timezone), airport. For role "superadmin" a
- * toggle sends `module=core` (settings, permissions, superadmins), where the airport filter matches nothing and is
- * hidden. B125: everything that happened is listed; the switch adds what was viewed or exported, by asking for every
+ * leaves out `access`), actor type, date range (days in the mailing timezone), airport. The
+ * section "core" (superadmins only) sends `module=core` (settings, permissions, superadmins), where the airport filter
+ * matches nothing and is hidden. B125: everything that happened is listed; the switch adds what was viewed or exported, by asking for every
  * source by name, and is hidden while sources are picked (the filter then decides). With an airport filter the rows
  * and their details are airport-scoped (B48). Read only. Export (§20.1, `data.export` besides
  * `history.view`) sends the same filters (B49).
  */
-const History = () => {
-  const { isSuperadmin } = useContext(AccessContext);
+const Changes = ({
+  section,
+  onSectionChange,
+}: {
+  section: Exclude<HistorySection, "mine">;
+  onSectionChange: (section: HistorySection) => void;
+}) => {
   const can = useCan();
   const { meta, metaError } = useMeta();
   const [page, setPage] = useState(1);
 
-  const [module, setModule] = useState<Module>("onboarding");
   const [sources, setSources] = useState<string[]>([]);
   const [actorType, setActorType] = useState<string | null>(null);
   const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
@@ -54,7 +53,7 @@ const History = () => {
   const [showViews, setShowViews] = useState(false);
   const airportSearch = useAirportSearch();
 
-  const core = isSuperadmin && module === "core";
+  const core = section === "core";
   const canShowViews = !core && sources.length === 0 && meta !== null;
   const everySource = meta?.historySources.map((option) => option.value) ?? [];
   const source = (canShowViews && showViews ? everySource : sources).join(",");
@@ -110,25 +109,9 @@ const History = () => {
 
   return (
     <div className="p-4 md:p-6">
-      {/* Title, the views in the middle, the actions on the right (as Emails). */}
-      <div className="mb-5 mt-3 grid grid-cols-1 items-center gap-3 lg:grid-cols-[1fr_auto_1fr]">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-800">History</h1>
-          {total !== undefined && (
-            <div className="text-xs text-slate-500">
-              {total} change{total === 1 ? "" : "s"}
-            </div>
-          )}
-        </div>
-        <div className="lg:justify-self-center">
-          {isSuperadmin && (
-            <PillNav<Module> ariaLabel="History to show" value={module} options={MODULES} onChange={filter(setModule)} />
-          )}
-        </div>
-        <div className="lg:justify-self-end">
-          {can("data.export") && <ExportButton dataset="history" params={filters} />}
-        </div>
-      </div>
+      <HistoryHeader section={section} onSectionChange={filter(onSectionChange)} total={total}>
+        {can("data.export") && <ExportButton dataset="history" params={filters} />}
+      </HistoryHeader>
       {metaError && <Alert type="warning" showIcon message={metaError} className="!mb-4" />}
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto] xl:items-end">
@@ -216,6 +199,23 @@ const History = () => {
         />
       </div>
     </div>
+  );
+};
+
+/**
+ * The history in sections: what the signed-in person did (B127), then every change of the data, and of the settings
+ * (superadmins). The section is in the address, so Back from a record returns to it.
+ */
+const History = () => {
+  const { isSuperadmin } = useContext(AccessContext);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const asked = searchParams.get("section");
+  const section: HistorySection = asked === "onboarding" || (asked === "core" && isSuperadmin) ? asked : "mine";
+  const setSection = (next: HistorySection) => setSearchParams(next === "mine" ? {} : { section: next }, { replace: true });
+  return section === "mine" ? (
+    <MyWork onSectionChange={setSection} />
+  ) : (
+    <Changes section={section} onSectionChange={setSection} />
   );
 };
 

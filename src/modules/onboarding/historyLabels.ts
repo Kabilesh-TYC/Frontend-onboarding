@@ -17,6 +17,42 @@ export const SOURCE_HEADLINES: Record<string, string> = {
   access: "Viewed or exported",
 };
 
+/** What a person did, in words, from its code (§15.1a); a number (version, request) follows where there is one. */
+export const MY_WORK_TEXT: Record<string, string> = {
+  answers_confirmed: "Confirmed as version",
+  answers_rejected: "Rejected",
+  answers_corrected: "Corrected answers",
+  answers_entered: "Entered by hand as version",
+  bank_checked: "Checked a bank account",
+  file_assigned: "Put a file under a question",
+  request_started: "Started request",
+  reminder_sent: "Sent a reminder",
+  followup_drafted: "Drafted a follow-up",
+  email_approved: "Approved an email",
+  email_discarded: "Discarded a draft",
+  email_resent: "Sent an email again",
+  email_marked_sent: "Marked an email as sent",
+  request_cancelled: "Cancelled a request",
+  reply_matched: "Matched a reply",
+  reply_ignored: "Ignored a reply",
+  reply_read_again: "Had a reply read again",
+  airport_added: "Added the airport",
+  airport_changed: "Changed airport details",
+  airport_deleted: "Deleted the airport",
+  airport_restored: "Restored the airport",
+  contact_added: "Added a contact",
+  contact_changed: "Changed a contact",
+  contact_deleted: "Removed a contact",
+  mailing_paused: "Paused mailing",
+  mailing_resumed: "Resumed mailing",
+  mailing_changed: "Changed mailing settings",
+  vendors_changed: "Changed third-party vendors",
+  airports_imported: "Imported airports",
+  import_cancelled: "Cancelled an import",
+  restored: "Restored earlier data",
+  changed: "Made a change",
+};
+
 /** Settings that no longer exist (PyServices B111, B113), still named in old history. */
 const REMOVED_SETTINGS: Record<string, string> = {
   "inbox.folders": "Folders to read",
