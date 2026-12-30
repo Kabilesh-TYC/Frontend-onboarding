@@ -4,7 +4,7 @@ import type { ColumnsType } from "antd/es/table";
 import toast from "react-hot-toast";
 import { Mail, Pencil, Phone, Plus, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import pyservices from "../../../pyservices/client";
-import { errorBody, formatContact, formatValue } from "../format";
+import { byPerson, errorBody, formatContact, formatValue } from "../format";
 import { answerLabel, optionLabel } from "../meta";
 import type { AnswerSet, AnswerValue, Contact, Meta, MetaQuestion } from "../types";
 import ActionModal from "./ActionModal";
@@ -29,7 +29,7 @@ import { CapturedBy, ChangeTag, LOW_CONFIDENCE_ROW } from "./AnswerSections";
 const STALE = { stale: "Someone else changed these answers; the page was reloaded. Try again." };
 
 /** The most contacts a type holds (§11.4). */
-const MAX_CONTACTS = 10;
+const MAX_CONTACTS = 160;
 
 type ContactField = "organizationName" | "contactPerson" | "email" | "phone";
 type ContactInput = Record<ContactField, string>;
@@ -91,9 +91,11 @@ const patch = async (
   await onSaved();
 };
 
-/** A contact: the organisation (· person), then the email and the phone, each on its own line. */
-const ContactLine = ({ contact }: { contact: Contact }) => {
-  const who = [contact.organizationName, contact.contactPerson].filter(Boolean).join(" · ");
+/** The organisation (· person). */
+const whoOf = (organization: string | null, person: string | null) => [organization, person].filter(Boolean).join(" · ");
+
+/** A contact: who it is, then the email and the phone, each on its own line. */
+const ContactLine = ({ contact, who = whoOf(contact.organizationName, contact.contactPerson) }: { contact: Contact; who?: string }) => {
   return (
     <span className="flex min-w-0 flex-col gap-0.5">
       {who && <span className="font-medium">{who}</span>}
@@ -336,8 +338,8 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
     if (!correcting || !row.changed) {
       return (
         <div className={`space-y-2.5 ${tone}`}>
-          {contacts.map((contact) => (
-            <ContactLine key={contact.position} contact={contact} />
+          {byPerson(contacts).map(({ contact, organization, person }) => (
+            <ContactLine key={contact.position} contact={contact} who={whoOf(organization, person)} />
           ))}
         </div>
       );
@@ -345,8 +347,8 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
     const ticked = tickedOf(row);
     return (
       <div className="space-y-2.5">
-        {contacts.map((contact) => {
-          const who = [contact.organizationName, contact.contactPerson].filter(Boolean).join(" · ");
+        {byPerson(contacts).map(({ contact, organization, person }) => {
+          const who = whoOf(organization, person);
           const fields = fieldsToTick(contact);
           const anyOn = fields.some((field) => ticked.has(tickOf(side, contact, field)));
           return (
@@ -365,7 +367,7 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
                     className={`!flex !items-start ${on ? "!text-slate-800" : "!text-slate-400"} [&_.ant-checkbox]:!top-0 [&_.ant-checkbox]:!mt-[3px] [&_.ant-checkbox]:!self-start`}
                   >
                     {field === "all" ? (
-                      <ContactLine contact={contact} />
+                      <ContactLine contact={contact} who={who} />
                     ) : (
                       <FieldValue field={field} value={contact[field] ?? ""} />
                     )}

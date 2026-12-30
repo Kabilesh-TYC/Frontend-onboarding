@@ -2,7 +2,7 @@ import { Fragment, useState } from "react";
 import { Alert, Card } from "antd";
 import toast from "react-hot-toast";
 import { Copy, Mail, Phone, type LucideIcon } from "lucide-react";
-import { filesOf } from "../format";
+import { byPerson, filesOf } from "../format";
 import { optionLabel } from "../meta";
 import type { Tone } from "../tones";
 import type { AnswerSet, AnswerValue, Attachment, BankAccountMasked, Contact, Meta, MetaQuestion } from "../types";
@@ -82,7 +82,7 @@ const ContactRow = ({ contact, split }: { contact: Contact; split: boolean }) =>
 
 /**
  * A contact type's contacts, one line each: the unnamed ones first, then each named one (an organisation) as its
- * name, then its email and phone, the three in lined-up columns (the contact person under the name). Unnamed contacts that each hold only an email or only a phone (a reply read from an email stores them
+ * name and its people under it (each name once, above all its emails and phones), in lined-up columns. Unnamed contacts that each hold only an email or only a phone (a reply read from an email stores them
  * apart) show as two columns, the emails and the phones each from the top, not as a staircase of half-empty lines.
  */
 export const ContactGroups = ({ contacts }: { contacts: Contact[] }) => {
@@ -111,14 +111,18 @@ export const ContactGroups = ({ contacts }: { contacts: Contact[] }) => {
         ))}
       {named.length > 0 && (
         <div className="grid grid-cols-[minmax(0,14rem)_minmax(0,18rem)_11rem] items-start gap-x-6 gap-y-3">
-          {named.map((contact) => (
+          {byPerson(named).map(({ contact, organization, person }) => (
             <Fragment key={contact.position}>
               <div className="min-w-0">
-                <div className="truncate text-sm text-slate-800" title={contact.organizationName ?? undefined}>
-                  {contact.organizationName ?? contact.contactPerson}
-                </div>
-                {contact.organizationName && contact.contactPerson && (
-                  <div className="truncate text-xs text-slate-500">{contact.contactPerson}</div>
+                {organization && (
+                  <div className="truncate text-sm text-slate-800" title={organization}>
+                    {organization}
+                  </div>
+                )}
+                {person && (
+                  <div className={`truncate ${contact.organizationName ? "text-xs text-slate-500" : "text-sm text-slate-800"}`} title={person}>
+                    {person}
+                  </div>
                 )}
               </div>
               <div className="min-w-0">{contact.email && <EmailLine email={contact.email} />}</div>

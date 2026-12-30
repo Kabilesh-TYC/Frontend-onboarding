@@ -156,10 +156,11 @@ export const FileOpen = ({ file, allowed, className = "" }: { file: Attachment; 
   );
 };
 
-/** "PNG", "PDF", "JPEG": the file's kind for the tile, from its stored type. */
+/** "Word", "Excel", "PNG", "PDF", "JPEG": the file's kind for the tile, from its stored type. */
 const kindOf = (file: Attachment) => {
-  const sub = file.contentType.split("/")[1] ?? "";
-  return (sub === "jpeg" ? "JPEG" : sub.split(/[.+-]/).pop() ?? "File").toUpperCase();
+  if (/word/.test(file.contentType)) return "Word";
+  if (/excel|spreadsheet/.test(file.contentType)) return "Excel";
+  return (file.contentType.split("/")[1] ?? "File").toUpperCase();
 };
 
 /**
@@ -183,7 +184,7 @@ export const FileTile = ({
   const blocked = blockedReason(file, allowed);
   const previewable = !blocked && PREVIEWABLE.includes(file.contentType);
   const pdf = file.contentType === "application/pdf";
-  const Icon = pdf ? FileText : ImageIcon;
+  const Icon = file.contentType.startsWith("image/") ? ImageIcon : FileText;
   const scan = labelOf(SCAN_STATUSES, file.scanStatus);
   return (
     <div

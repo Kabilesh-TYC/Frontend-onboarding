@@ -41,7 +41,7 @@ type HistoryPick = { category: string; contact: Contact };
 type ContactInput = Pick<Contact, "organizationName" | "contactPerson" | "email" | "phone">;
 
 /** The most contacts a category holds (§11.4). */
-const MAX_CONTACTS = 10;
+const MAX_CONTACTS = 160;
 
 const toInput = ({ organizationName, contactPerson, email, phone }: Contact): ContactInput => ({
   organizationName,

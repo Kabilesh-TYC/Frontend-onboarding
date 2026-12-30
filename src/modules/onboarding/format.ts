@@ -109,6 +109,32 @@ export const filesOf = (answerSet: AnswerSet): Attachment[] => [
 export const formatContact = (contact: Pick<Contact, "organizationName" | "contactPerson" | "email" | "phone">): string =>
   [contact.organizationName, contact.contactPerson, contact.email, contact.phone].filter(Boolean).join(" · ") || "—";
 
+/**
+ * Contacts with those of one organisation, and in it of one person (exactly the same names), together, in the order
+ * they first appear. `organization` and `person` are the names to show on a contact: only on the first of theirs, so
+ * each is read once above its emails and phones. One without any name says "No name" after others, so its phone is not
+ * read as the person's above it.
+ */
+export const byPerson = (contacts: Contact[]): { contact: Contact; organization: string | null; person: string | null }[] => {
+  const organizations = new Map<string, Map<string, Contact[]>>();
+  for (const contact of contacts) {
+    const people = organizations.get(contact.organizationName ?? "") ?? new Map<string, Contact[]>();
+    people.set(contact.contactPerson ?? "", [...(people.get(contact.contactPerson ?? "") ?? []), contact]);
+    organizations.set(contact.organizationName ?? "", people);
+  }
+  return [...organizations.values()].flatMap((people, organizationAt) =>
+    [...people.values()].flatMap((own, personAt) => {
+      const organization = personAt === 0 ? own[0].organizationName : null;
+      const unnamed = organization === null && organizationAt + personAt > 0 ? "No name" : null;
+      return own.map((contact, at) => ({
+        contact,
+        organization: at === 0 ? organization : null,
+        person: at === 0 ? contact.contactPerson ?? unnamed : null,
+      }));
+    }),
+  );
+};
+
 /** The error body of a PyServices call (PRD API §3.3), or null for network and other errors. */
 export const errorBody = (error: unknown): ApiErrorBody | null => {
   if (isAxiosError(error) && error.response?.data && typeof error.response.data === "object") {
