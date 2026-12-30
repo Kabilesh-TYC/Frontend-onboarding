@@ -91,7 +91,7 @@ const patch = async (
   await onSaved();
 };
 
-/** A contact: the organisation (· person), then the email and the phone, each on its own line and kept whole. */
+/** A contact: the organisation (· person), then the email and the phone, each on its own line. */
 const ContactLine = ({ contact }: { contact: Contact }) => {
   const who = [contact.organizationName, contact.contactPerson].filter(Boolean).join(" · ");
   return (
@@ -103,13 +103,13 @@ const ContactLine = ({ contact }: { contact: Contact }) => {
   );
 };
 
-/** A contact's email or phone with its icon, kept whole. */
+/** A contact's email or phone with its icon, on one line; it breaks only where the column is too narrow for it. */
 const FieldValue = ({ field, value }: { field: TickField; value: string }) => {
   const Icon = field === "email" ? Mail : Phone;
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap">
-      <Icon className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
-      {value}
+    <span className="flex min-w-0 items-start gap-1">
+      <Icon className="mt-1 h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{value}</span>
     </span>
   );
 };
@@ -324,7 +324,7 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
   };
 
   const nameOf = (row: Row) =>
-    row.kind === "answer" ? answerLabel(meta, row.questionKey).label : optionLabel(meta?.contactCategories, row.category);
+    row.kind === "answer" ? answerLabel(meta, row.questionKey) : optionLabel(meta?.contactCategories, row.category);
 
   /**
    * A side's contacts. On a changed type while correcting, each email and phone has a checkbox (a contact with
@@ -443,7 +443,7 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
     );
 
   const columns: ColumnsType<Row> = [
-    { title: "Question", key: "name", width: 230, render: (_, row) => <span className="text-slate-700">{nameOf(row)}</span> },
+    { title: "Question", key: "name", width: 200, render: (_, row) => <span className="text-slate-700">{nameOf(row)}</span> },
     ...(comparison ? [{ title: "Current", key: "current", render: (_: unknown, row: Row) => currentCell(row) }] : []),
     { title: comparison ? "Received" : "Answer", key: "received", render: (_, row) => receivedCell(row) },
     ...(comparison
@@ -464,7 +464,7 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
     {
       title: "Captured by",
       key: "source",
-      width: 150,
+      width: 120,
       render: (_, row) =>
         row.kind === "answer" ? (
           <CapturedBy source={row.source} lowConfidence={row.low} />
@@ -472,7 +472,7 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
           <CapturedBy source={answerSet.contactMeta[row.category]?.source} lowConfidence={contactLow(row.category)} />
         ),
     },
-    ...(correcting ? [{ title: "Correct", key: "correct", width: 180, render: (_: unknown, row: Row) => correctCell(row) }] : []),
+    ...(correcting ? [{ title: "Correct", key: "correct", width: 150, render: (_: unknown, row: Row) => correctCell(row) }] : []),
   ];
 
   const editFields = editingContacts ? fieldsOf(meta, editingContacts.category) : [];
@@ -512,7 +512,7 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
         dataSource={rows}
         columns={columns}
         tableLayout="fixed"
-        scroll={{ x: 960 }}
+        scroll={{ x: comparison ? 1100 : 720 }}
         rowClassName={(row) => ((row.kind === "answer" ? row.low : contactLow(row.category)) ? LOW_CONFIDENCE_ROW : "")}
         locale={{ emptyText: "Nothing in this section." }}
         className="[&_td]:!align-top"
@@ -520,7 +520,7 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
 
       {keepingAnswer && (
         <ActionModal
-          title={`Keep the current answer: ${answerLabel(meta, keepingAnswer.questionKey).label}`}
+          title={`Keep the current answer: ${answerLabel(meta, keepingAnswer.questionKey)}`}
           okText="Keep current"
           reason="optional"
           errorMessages={STALE}
@@ -536,7 +536,7 @@ export const SectionReview = ({ answerSet, meta, questions, correcting, onSaved 
 
       {editingAnswer && (
         <ActionModal
-          title={`Edit: ${answerLabel(meta, editingAnswer.row.questionKey).label}`}
+          title={`Edit: ${answerLabel(meta, editingAnswer.row.questionKey)}`}
           reason="optional"
           errorMessages={STALE}
           onSubmit={(reason) =>

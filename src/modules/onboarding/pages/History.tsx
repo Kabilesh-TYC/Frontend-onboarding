@@ -4,7 +4,7 @@ import { Alert, Button, DatePicker, Select } from "antd";
 import type { Dayjs } from "dayjs";
 import { AccessContext, useCan } from "../access";
 import { useAirportSearch } from "../airportSearch";
-import ChangeSetTable, { CHANGE_ACTIONS } from "../components/ChangeSetTable";
+import ChangeSetTable from "../components/ChangeSetTable";
 import ExportButton from "../components/ExportButton";
 import PillNav from "../components/PillNav";
 import { loadErrorText } from "../format";
@@ -35,8 +35,9 @@ const day = (value: Dayjs | null | undefined): string | null => (value ? value.f
  * PRD API §15.1 GET /history (`history.view`, B47), newest first, with filters: source (empty = the API default, which
  * leaves out `access`), actor type, date range (days in the mailing timezone), airport. For role "superadmin" a
  * toggle sends `module=core` (settings, permissions, superadmins), where the airport filter matches nothing and is
- * hidden. B48: only change sets with changed / removed fields unless "Show creations and access" is on; with an
- * airport filter the rows and their details are airport-scoped. Read only. Export (§20.1, `data.export` besides
+ * hidden. B125: everything that happened is listed; the switch adds what was viewed or exported, by asking for every
+ * source by name, and is hidden while sources are picked (the filter then decides). With an airport filter the rows
+ * and their details are airport-scoped (B48). Read only. Export (§20.1, `data.export` besides
  * `history.view`) sends the same filters (B49).
  */
 const History = () => {
@@ -50,11 +51,13 @@ const History = () => {
   const [actorType, setActorType] = useState<string | null>(null);
   const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
   const [airport, setAirport] = useState<Option | null>(null);
-  const [showAll, setShowAll] = useState(false); // B48: off = only changed / removed
+  const [showViews, setShowViews] = useState(false);
   const airportSearch = useAirportSearch();
 
   const core = isSuperadmin && module === "core";
-  const source = sources.join(",");
+  const canShowViews = !core && sources.length === 0 && meta !== null;
+  const everySource = meta?.historySources.map((option) => option.value) ?? [];
+  const source = (canShowViews && showViews ? everySource : sources).join(",");
   const airportId = core ? null : airport?.value ?? null;
   const occurredFrom = day(range?.[0]);
   const occurredTo = day(range?.[1]);
@@ -68,10 +71,8 @@ const History = () => {
     if (occurredTo) params.occurredTo = occurredTo;
     if (airportId) params.airportId = airportId;
     if (core) params.module = "core";
-    // O19: the core view (settings, permissions, superadmins) is not narrowed to the airport change actions.
-    if (!showAll && !core) params.actions = CHANGE_ACTIONS;
     return params;
-  }, [source, actorType, occurredFrom, occurredTo, airportId, core, showAll]);
+  }, [source, actorType, occurredFrom, occurredTo, airportId, core]);
 
   const {
     data: result,
@@ -156,6 +157,7 @@ const History = () => {
             mode="multiple"
             allowClear
             maxTagCount="responsive"
+            optionFilterProp="label"
             placeholder="Anything"
             className="!mt-1 !block w-full"
             value={sources}
@@ -207,8 +209,8 @@ const History = () => {
           pageSize={PAGE_SIZE}
           onPageChange={setPage}
           sources={meta?.historySources}
-          showAll={showAll}
-          onShowAllChange={core ? undefined : filter(setShowAll)}
+          showViews={showViews}
+          onShowViewsChange={canShowViews ? filter(setShowViews) : undefined}
           scopeAirportId={airportId}
           hideAirport={core}
         />

@@ -16,7 +16,7 @@ import StatusTag from "../components/StatusTag";
 import { ANSWER_SET_SECTIONS, answerSetFlagLinks } from "../flagLinks";
 import { errorBody, errorText, formatDateTime, isStale, loadErrorText } from "../format";
 import { ANSWER_SET_STATUSES, CHANNELS, labelOf, PARSE_METHODS } from "../labels";
-import { answerLabel, purposeLabel, useMeta } from "../meta";
+import { purposeLabel, questionLabel, useMeta } from "../meta";
 import { answerSetQuery } from "../queries/answerSets";
 import type { BankAccountMasked, Comparison } from "../types";
 import { useRefreshAll } from "../queryClient";
@@ -283,7 +283,7 @@ const AnswerSetDetail = () => {
                   showIcon
                   message="Not answered in this reply"
                   description={`On confirm, these keep the current confirmed answers: ${comparison.refreshOnConfirm
-                    .map((key) => answerLabel(meta, key).label)
+                    .map((key) => questionLabel(meta, key))
                     .join(", ")}.`}
                 />
               )}

@@ -9,7 +9,7 @@ import { useAirportSearch } from "../airportSearch";
 import { errorBody, formatDateTime, isStale, loadErrorText } from "../format";
 import { useRefreshAll } from "../queryClient";
 import { ZOHO_ERRORS, ZOHO_STATUSES } from "../labels";
-import { questionTitle, useMeta, valueLabel } from "../meta";
+import { fileQuestionLabel, useMeta } from "../meta";
 import { zohoSubmissionQuery } from "../queries/replies";
 import type { ZohoSubmission } from "../types";
 import ActionModal from "./ActionModal";
@@ -58,12 +58,7 @@ const ZohoSubmissionModal = ({ id, onClose, onMatched }: { id: string; onClose: 
     onMatched();
   };
 
-  // A file's question as on the answer set page: "Slot format", a bank question's as "Cheque · AAI & ANS charges".
-  const fileLabel = (key: string | null): string => {
-    if (!key) return "No question";
-    const question = meta?.questions.find((entry) => entry.key === key);
-    return question ? questionTitle(question).replace(/^Bank details for /, "Cheque · ") : valueLabel(key);
-  };
+  const fileLabel = (key: string | null): string => (key ? fileQuestionLabel(meta, key) : "No question");
 
   const why = item?.error ? (ZOHO_ERRORS[item.error] ?? `Its answers could not be saved (${item.error}).`) : null;
 

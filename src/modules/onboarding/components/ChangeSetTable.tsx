@@ -11,9 +11,6 @@ import ToggleSwitch from "./ToggleSwitch";
 /** B48: without an airport scope, a change set with more field changes than this is not loaded on expand. */
 const LARGE_CHANGE_SET = 300;
 
-/** B48 (MS15b): the `actions` the tables send while "Show creations and access" is off. */
-export const CHANGE_ACTIONS = "changed,removed";
-
 interface ChangeSetTableProps {
   result: Page<ChangeSetItem> | null;
   loading: boolean;
@@ -22,13 +19,13 @@ interface ChangeSetTableProps {
   onPageChange: (page: number) => void;
   /** GET /meta historySources (labels of `source`). */
   sources: Option[] | undefined;
-  /** The "Show creations and access" switch; the parent sends `actions` while it is off. Left out: no switch. */
-  showAll: boolean;
-  onShowAllChange?: (showAll: boolean) => void;
+  /** The "Also show data viewed and exported" switch (B125). Without a handler: no switch. */
+  showViews: boolean;
+  onShowViewsChange?: (showViews: boolean) => void;
   /** B48: the airport the details are scoped to (`?airportId=`), or null for whole change sets. */
   scopeAirportId: string | null;
   /** Leaves out the Airport column where no change set has one (settings and access). */
-  hideAirport?: boolean;
+  hideAirport: boolean;
 }
 
 /** A record whose field changes are all `added`, shown as one line that expands to its fields. */
@@ -238,11 +235,11 @@ const ChangeSetDetails = ({
 };
 
 /**
- * A page of change sets (PRD API §4.8) for GET /history and GET /airports/{id}/timeline (§15.1, §15.2), newest first,
- * with the "Show creations and access" switch above it (B48). One line per change set (what happened, who, when); a
- * click expands it and loads GET /change-sets/{id} (§15.3) once, airport-scoped with `scopeAirportId`, showing its
- * field changes grouped by record (sensitive values stay masked); without a scope a large change set is not loaded.
- * The Airport column is left out on an airport's own page. Read only (B47): no restore and no reveal.
+ * A page of change sets (PRD API §4.8) of GET /history (§15.1), newest first, with the "Also show data viewed and
+ * exported" switch above it (B125). One line per change set (what happened, who, when); a click expands it and loads
+ * GET /change-sets/{id} (§15.3) once, airport-scoped with `scopeAirportId`, showing its field changes grouped by record
+ * (sensitive values stay masked); without a scope a large change set is not loaded. The Airport column is left out for
+ * one airport, and for settings and access. Read only (B47): no restore and no reveal.
  */
 const ChangeSetTable = ({
   result,
@@ -251,10 +248,10 @@ const ChangeSetTable = ({
   pageSize,
   onPageChange,
   sources,
-  showAll,
-  onShowAllChange,
+  showViews,
+  onShowViewsChange,
   scopeAirportId,
-  hideAirport = false,
+  hideAirport,
 }: ChangeSetTableProps) => {
   const scoped = scopeAirportId !== null;
   const { meta } = useMeta();
@@ -274,10 +271,9 @@ const ChangeSetTable = ({
 
   return (
     <>
-      {onShowAllChange && (
+      {onShowViewsChange && (
         <label className="mb-3 flex items-center gap-2 text-sm text-slate-600">
-          <ToggleSwitch size="small" checked={showAll} onChange={onShowAllChange} /> Also show records created and data
-          viewed
+          <ToggleSwitch size="small" checked={showViews} onChange={onShowViewsChange} /> Also show data viewed and exported
         </label>
       )}
       <Table<ChangeSetItem>

@@ -4,7 +4,7 @@ import { Button, Card, DatePicker, InputNumber, Radio, Space, Tooltip } from "an
 import { CalendarClock, CalendarOff, Mail, PauseCircle, Repeat, Send } from "lucide-react";
 import { formatDate, formatDateTime } from "../format";
 import { BLOCKERS, labelOf, nextEmailLabel, PAUSE_CODES } from "../labels";
-import type { AirportMailing } from "../types";
+import type { AirportMailing, Cycle } from "../types";
 import { CARD_BODY, tagTone, TONES } from "../tones";
 import ActionModal from "./ActionModal";
 import { Chip, LinkPanel, LinkRow } from "./CardBits";
@@ -16,8 +16,8 @@ interface MailingCardProps {
   mailing: AirportMailing;
   /** An email was just queued by hand and the worker has not sent it yet; the next date follows once it has. */
   sending: boolean;
-  /** A request is out and not yet answered (the airport has an open cycle). */
-  requestOpen: boolean;
+  /** The status of the airport's open request ("awaiting_answer" or "answer_received"), or null without one. */
+  requestStatus: Cycle["status"] | null;
   /** Pause/resume, the automatic-mailing switch and the interval (`mailing.edit` on a live airport). */
   canEdit: boolean;
   canSendReminder: boolean;
@@ -41,6 +41,14 @@ const REMINDER_BLOCKS: Record<string, string> = {
   mailing_disabled: "Mailing is switched off in Settings.",
 };
 
+/** Why there is nothing to remind about, or null while a request waits for its answer (§9.8 `no_open_cycle`). */
+const nothingToRemind = (status: Cycle["status"] | null): string | null => {
+  if (status === "awaiting_answer") return null;
+  return status === "answer_received"
+    ? "The airport has answered. Its answers are waiting for review."
+    : "No request is waiting for an answer.";
+};
+
 /** Blockers that clear by themselves; worth a mention only when the next email is due before they do. */
 const PASSING_BLOCKS = ["outside_window", "blackout_date", "daily_limit_reached"];
 
@@ -58,7 +66,7 @@ const MailingCard = ({
   airportId,
   mailing,
   sending,
-  requestOpen,
+  requestStatus,
   canEdit,
   canSendReminder,
   autoMailingSaving,
@@ -72,7 +80,8 @@ const MailingCard = ({
   const planned = Boolean(mailing.nextSendDueAt);
   const blockers = mailing.blockers.filter((blocker) => holdsBack(blocker, mailing.nextSendDueAt));
   const pause = mailing.pauseCode ? labelOf(PAUSE_CODES, mailing.pauseCode) : null;
-  const reminderBlock = mailing.blockers.map((blocker) => REMINDER_BLOCKS[blocker.code]).find(Boolean) ?? null;
+  const reminderBlock =
+    nothingToRemind(requestStatus) ?? mailing.blockers.map((blocker) => REMINDER_BLOCKS[blocker.code]).find(Boolean) ?? null;
   return (
     <Card
       title="Mailing"
@@ -171,7 +180,7 @@ const MailingCard = ({
                 )
               }
             />
-            <IntervalRow mailing={mailing} requestOpen={requestOpen} canEdit={canEdit} onSave={onIntervalSave} />
+            <IntervalRow mailing={mailing} requestOpen={requestStatus !== null} canEdit={canEdit} onSave={onIntervalSave} />
             <LinkRow
               to={`/onboarding/emails?airportId=${airportId}`}
               icon={Mail}

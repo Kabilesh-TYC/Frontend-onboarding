@@ -1,6 +1,6 @@
 import { Tag } from "antd";
 import { ANSWER_SOURCES } from "../labels";
-import { valueLabel } from "../meta";
+import { fileQuestionLabel } from "../meta";
 import type { Attachment, Meta } from "../types";
 import { FileTile } from "./FilePreview";
 import StatusTag from "./StatusTag";
@@ -22,14 +22,6 @@ export const BankRevealHint = ({ canReveal }: { canReveal: boolean }) => (
       : "Values are masked."}
   </span>
 );
-
-/** The question a bank purpose or attachment belongs to, as "Bank details for AAI & ANS charges" (the short label
- * without its question number). */
-const questionShortLabel = (meta: Meta | null, key: string): string => {
-  const shortLabel = meta?.questions.find((question) => question.key === key)?.shortLabel;
-  // Without its number and its answer hint ("(Yes/No, attach if specific)").
-  return shortLabel ? shortLabel.replace(/^\d+(\.\d+)*\s+/, "").replace(/\s*\([^)]*[/,&][^)]*\)$/, "") : valueLabel(key);
-};
 
 /** "Compared with current": New (nothing current), Changed, or Unchanged; nothing when neither side has a value. */
 export const ChangeTag = ({ changed, hadCurrent, hasReceived }: { changed: boolean | undefined; hadCurrent: boolean; hasReceived: boolean }) => {
@@ -71,8 +63,7 @@ export const AttachmentList = ({
           file={attachment}
           allowed={!bankFile || canReveal}
           wide
-          // A cheque's question without the "Bank details for" every one of them starts with.
-          note={attachment.questionKey ? questionShortLabel(meta, attachment.questionKey).replace(/^Bank details for /, "Cheque · ") : undefined}
+          note={attachment.questionKey ? fileQuestionLabel(meta, attachment.questionKey) : undefined}
         />
       );
     })}

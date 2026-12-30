@@ -308,7 +308,7 @@ const Replies = () => {
             }}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-self-end">
+        <div className="flex flex-wrap items-center gap-2 lg:justify-end lg:justify-self-end xl:flex-nowrap">
           <Select<ReplySource[]>
             mode="multiple"
             allowClear

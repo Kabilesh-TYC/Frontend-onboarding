@@ -659,7 +659,7 @@ const AirportDetail = () => {
                         airportId={airport.id}
                         mailing={mailing}
                         sending={sending}
-                        requestOpen={Boolean(airport.openCycle)}
+                        requestStatus={airport.openCycle?.status ?? null}
                         canEdit={canEditMailing}
                         canSendReminder={live && can("reminders.send")}
                         autoMailingSaving={autoMailing}
